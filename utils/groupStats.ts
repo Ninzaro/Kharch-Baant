@@ -141,98 +141,75 @@ function isNightTime(iso: string | undefined): boolean {
     return h >= NIGHT_OWL_FROM_HOUR || h < NIGHT_OWL_TO_HOUR;
 }
 
-/**
- * Group stats and fun member titles, computed from transactions the app already has.
- * Only `expense` rows count as spending; settlements count only for Settle Speedster.
- * Each member gets at most one title, and everyone gets one once titles unlock.
- */
-export function computeGroupStats(transactions: Transaction[], memberIds: string[]): GroupStats {
-    const memberSet = new Set(memberIds);
-    const expenses = transactions.filter((t) => t.type === 'expense');
-    const settlements = transactions.filter((t) => t.type === 'settlement');
+const add = <K>(map: Map<K, number>, key: K, by: number) => map.set(key, (map.get(key) ?? 0) + by);
 
-    const paid = new Map<string, number>();
-    const share = new Map<string, number>();
-    const count = new Map<string, number>();
-    const shareByTag = new Map<string, Map<Tag, number>>();
-    const tagTotal = new Map<Tag, number>();
-    const dayTotal = new Map<string, number>();
-    let totalMinor = 0;
-    let biggest: Transaction | null = null;
+/** Key with the largest positive value, or null. */
+function largestEntry<K>(map: Map<K, number>): [K, number] | null {
+    let best: [K, number] | null = null;
+    for (const entry of map) {
+        if (entry[1] > (best?.[1] ?? 0)) best = entry;
+    }
+    return best;
+}
 
+type Tally = {
+    totalMinor: number;
+    paid: Map<string, number>;
+    share: Map<string, number>;
+    count: Map<string, number>;
+    shareByTag: Map<string, Map<Tag, number>>;
+    tagTotal: Map<Tag, number>;
+    dayTotal: Map<string, number>;
+    biggest: Transaction | null;
+};
+
+/** All amounts in paise so sums stay exact. */
+function tallyExpenses(expenses: Transaction[]): Tally {
+    const tally: Tally = {
+        totalMinor: 0,
+        paid: new Map(),
+        share: new Map(),
+        count: new Map(),
+        shareByTag: new Map(),
+        tagTotal: new Map(),
+        dayTotal: new Map(),
+        biggest: null,
+    };
     for (const t of expenses) {
         const amountMinor = toMinorUnits(t.amount);
-        totalMinor += amountMinor;
-        tagTotal.set(t.tag, (tagTotal.get(t.tag) ?? 0) + amountMinor);
-        dayTotal.set(t.date, (dayTotal.get(t.date) ?? 0) + amountMinor);
-        if (!biggest || t.amount > biggest.amount) biggest = t;
-
-        payerMinor(t).forEach((m, id) => paid.set(id, (paid.get(id) ?? 0) + m));
+        tally.totalMinor += amountMinor;
+        add(tally.tagTotal, t.tag, amountMinor);
+        add(tally.dayTotal, t.date, amountMinor);
+        if (!tally.biggest || t.amount > tally.biggest.amount) tally.biggest = t;
+        payerMinor(t).forEach((m, id) => add(tally.paid, id, m));
         calculateShares(t).forEach((amount, id) => {
             const m = toMinorUnits(amount);
-            share.set(id, (share.get(id) ?? 0) + m);
-            count.set(id, (count.get(id) ?? 0) + 1);
-            const byTag = shareByTag.get(id) ?? new Map<Tag, number>();
-            byTag.set(t.tag, (byTag.get(t.tag) ?? 0) + m);
-            shareByTag.set(id, byTag);
+            add(tally.share, id, m);
+            add(tally.count, id, 1);
+            const byTag = tally.shareByTag.get(id) ?? new Map<Tag, number>();
+            add(byTag, t.tag, m);
+            tally.shareByTag.set(id, byTag);
         });
     }
+    return tally;
+}
 
-    const members: MemberStat[] = memberIds.map((id) => ({
-        personId: id,
-        paid: fromMinor(paid.get(id) ?? 0),
-        share: fromMinor(share.get(id) ?? 0),
-        expenseCount: count.get(id) ?? 0,
-    }));
-
-    let topCategory: GroupStats['topCategory'] = null;
-    let topCategoryMinor = 0;
-    for (const [tag, m] of tagTotal) {
-        if (m > topCategoryMinor) {
-            topCategoryMinor = m;
-            topCategory = { tag, amount: fromMinor(m), percent: Math.round((m / totalMinor) * 100) };
-        }
-    }
-
-    let busiestDay: GroupStats['busiestDay'] = null;
-    let busiestMinor = 0;
-    for (const [date, m] of dayTotal) {
-        if (m > busiestMinor) {
-            busiestMinor = m;
-            busiestDay = { date, amount: fromMinor(m) };
-        }
-    }
-
-    const dates = expenses.map((t) => t.date).sort();
-    const days = dates.length ? daysInclusive(dates[0], dates[dates.length - 1]) : 1;
-    const activeMembers = members.filter((m) => m.expenseCount > 0);
-
-    const stats: GroupStats = {
-        expenseCount: expenses.length,
-        totalSpent: fromMinor(totalMinor),
-        perHead: activeMembers.length ? fromMinor(Math.round(totalMinor / activeMembers.length)) : 0,
-        dailyAverage: expenses.length ? fromMinor(Math.round(totalMinor / days)) : 0,
-        topCategory,
-        biggestExpense: biggest ? { description: biggest.description, amount: biggest.amount, paidById: biggest.paidById } : null,
-        busiestDay,
-        members,
-        titles: [],
-    };
-
-    if (expenses.length < MIN_EXPENSES_FOR_TITLES || activeMembers.length < MIN_MEMBERS_FOR_TITLES) {
-        return stats;
-    }
-
-    // ---- Titles: hand them out in order; nobody gets two. ----
+/** Hand out titles in a fixed order; nobody gets two. */
+function assignTitles(
+    memberIds: string[],
+    expenses: Transaction[],
+    settlements: Transaction[],
+    tally: Tally,
+): MemberTitle[] {
+    const memberSet = new Set(memberIds);
     const titled = new Map<string, TitleId>();
-    const free = () => memberIds.filter((id) => !titled.has(id));
     const give = (titleId: TitleId, score: (id: string) => number, pickLowest = false) => {
         let best: string | null = null;
         let bestScore = 0;
-        for (const id of free()) {
-            const s = score(id);
-            if (!(s > 0)) continue;
-            if (best === null || (pickLowest ? s < bestScore : s > bestScore)) {
+        for (const id of memberIds) {
+            const s = titled.has(id) ? 0 : score(id);
+            const better = pickLowest ? s < bestScore : s > bestScore;
+            if (s > 0 && (best === null || better)) {
                 best = id;
                 bestScore = s;
             }
@@ -244,14 +221,13 @@ export function computeGroupStats(transactions: Transaction[], memberIds: string
     const nightAuthored = new Map<string, number>();
     for (const t of expenses) {
         if (!t.createdBy || !memberSet.has(t.createdBy)) continue;
-        authored.set(t.createdBy, (authored.get(t.createdBy) ?? 0) + 1);
-        if (isNightTime(t.createdAt)) nightAuthored.set(t.createdBy, (nightAuthored.get(t.createdBy) ?? 0) + 1);
+        add(authored, t.createdBy, 1);
+        if (isNightTime(t.createdAt)) add(nightAuthored, t.createdBy, 1);
     }
     const settledBy = new Map<string, number>();
-    for (const t of settlements) {
-        payerMinor(t).forEach((_m, id) => settledBy.set(id, (settledBy.get(id) ?? 0) + 1));
-    }
-    const biggestPaidBy = biggest ? payerMinor(biggest) : new Map<string, number>();
+    for (const t of settlements) payerMinor(t).forEach((_m, id) => add(settledBy, id, 1));
+    const biggestPaidBy = tally.biggest ? payerMinor(tally.biggest) : new Map<string, number>();
+    const { share, paid, count, shareByTag } = tally;
 
     give('main_character', (id) => share.get(id) ?? 0);
     give('group_atm', (id) => paid.get(id) ?? 0);
@@ -272,8 +248,51 @@ export function computeGroupStats(transactions: Transaction[], memberIds: string
     give('night_owl', (id) => nightAuthored.get(id) ?? 0);
 
     // Everyone who took part gets a title; members with no activity get none.
-    stats.titles = memberIds
+    return memberIds
         .filter((id) => titled.has(id) || (count.get(id) ?? 0) > 0)
         .map((id) => ({ personId: id, titleId: titled.get(id) ?? 'team_player' }));
+}
+
+/**
+ * Group stats and fun member titles, computed from transactions the app already has.
+ * Only `expense` rows count as spending; settlements count only for Settle Speedster.
+ * Each member gets at most one title, and everyone gets one once titles unlock.
+ */
+export function computeGroupStats(transactions: Transaction[], memberIds: string[]): GroupStats {
+    const expenses = transactions.filter((t) => t.type === 'expense');
+    const settlements = transactions.filter((t) => t.type === 'settlement');
+    const tally = tallyExpenses(expenses);
+    const { totalMinor, biggest } = tally;
+
+    const members: MemberStat[] = memberIds.map((id) => ({
+        personId: id,
+        paid: fromMinor(tally.paid.get(id) ?? 0),
+        share: fromMinor(tally.share.get(id) ?? 0),
+        expenseCount: tally.count.get(id) ?? 0,
+    }));
+    const activeMembers = members.filter((m) => m.expenseCount > 0);
+
+    const topTag = largestEntry(tally.tagTotal);
+    const topDay = largestEntry(tally.dayTotal);
+    const dates = expenses.map((t) => t.date).sort((a, b) => a.localeCompare(b));
+    const days = dates.length ? daysInclusive(dates[0], dates.at(-1)) : 1;
+
+    const stats: GroupStats = {
+        expenseCount: expenses.length,
+        totalSpent: fromMinor(totalMinor),
+        perHead: activeMembers.length ? fromMinor(Math.round(totalMinor / activeMembers.length)) : 0,
+        dailyAverage: expenses.length ? fromMinor(Math.round(totalMinor / days)) : 0,
+        topCategory: topTag
+            ? { tag: topTag[0], amount: fromMinor(topTag[1]), percent: Math.round((topTag[1] / totalMinor) * 100) }
+            : null,
+        biggestExpense: biggest ? { description: biggest.description, amount: biggest.amount, paidById: biggest.paidById } : null,
+        busiestDay: topDay ? { date: topDay[0], amount: fromMinor(topDay[1]) } : null,
+        members,
+        titles: [],
+    };
+
+    if (expenses.length >= MIN_EXPENSES_FOR_TITLES && activeMembers.length >= MIN_MEMBERS_FOR_TITLES) {
+        stats.titles = assignTitles(memberIds, expenses, settlements, tally);
+    }
     return stats;
 }
