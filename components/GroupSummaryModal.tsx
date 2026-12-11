@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import BaseModal from './BaseModal';
 import { Transaction, Person, Currency, Tag } from '../types';
 import html2canvas from 'html2canvas';
+import GroupStatsPanel from './GroupStatsPanel';
 
 interface GroupSummaryModalProps {
     isOpen: boolean;
@@ -9,6 +10,8 @@ interface GroupSummaryModalProps {
     groupName: string;
     transactions: Transaction[];
     people: Person[];
+    /** Group member ids, for stats and member titles. */
+    memberIds: string[];
     currency: Currency;
 }
 
@@ -34,7 +37,7 @@ function resolveCssColor(token: string, fallback: string): string {
   return raw ? `hsl(${raw})` : fallback;
 }
 
-const GroupSummaryModal: React.FC<GroupSummaryModalProps> = ({ isOpen, onClose, groupName, transactions, people, currency }) => {
+const GroupSummaryModal: React.FC<GroupSummaryModalProps> = ({ isOpen, onClose, groupName, transactions, people, memberIds, currency }) => {
     const summaryRef = useRef<HTMLDivElement>(null);
     const [isSharing, setIsSharing] = useState(false);
 
@@ -184,6 +187,8 @@ const GroupSummaryModal: React.FC<GroupSummaryModalProps> = ({ isOpen, onClose, 
                     <h2 className="text-4xl font-bold text-foreground tracking-tight">{formatCurrency(totalSpent)}</h2>
                     <p className="text-muted-foreground text-sm">across {transactions.filter(t => t.type !== 'settlement').length} transactions</p>
                 </div>
+
+                <GroupStatsPanel transactions={transactions} people={people} memberIds={memberIds} currency={currency} />
 
                 <div className="grid md:grid-cols-2 gap-8">
                     {/* Visual 1: Who Paid (Bar) */}

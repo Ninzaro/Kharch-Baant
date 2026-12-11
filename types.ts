@@ -287,6 +287,10 @@ export type Transaction = {
     comment?: string;
     type: TransactionType;
     updatedAt?: string;
+    /** people.id of whoever added it. Read-only; never sent on update. */
+    createdBy?: string;
+    /** When it was added (ISO timestamp). Read-only; never sent on update. */
+    createdAt?: string;
     /** On this device until the offline queue syncs. Never sent to the server. */
     pendingSync?: boolean;
 };

@@ -134,6 +134,8 @@ const transformDbTransactionToAppTransaction = (dbTransaction: DbTransaction): T
     comment: dbTransaction.comment ?? undefined,
     type: (dbTransaction.type as Transaction['type']) || 'expense',
     updatedAt: dbTransaction.updated_at ?? undefined,
+    createdBy: dbTransaction.created_by ?? undefined,
+    createdAt: dbTransaction.created_at ?? undefined,
     split: {
       mode: dbTransaction.split_mode as Transaction['split']['mode'],
       participants,
