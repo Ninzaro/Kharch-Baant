@@ -1,5 +1,5 @@
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import MemberBalances from './MemberBalances';
 import { Person, Transaction } from '../types';
 
@@ -59,5 +59,68 @@ describe('MemberBalances suggested payments', () => {
       />,
     );
     expect(screen.queryByRole('button', { name: /payments for/ })).toBeNull();
+  });
+});
+
+describe('MemberBalances WhatsApp reminders', () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('lets the person owed send a WhatsApp reminder to whoever owes them', () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    render(
+      <MemberBalances
+        transactions={[expense('a', 'A')]}
+        people={people}
+        currency="INR"
+        currentUserId="A"
+        groupName="Goa trip"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show payments for Asha' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remind Bala on WhatsApp' }));
+
+    const url = String(open.mock.calls[0][0]);
+    expect(url.startsWith('https://wa.me/?text=')).toBe(true);
+    const text = decodeURIComponent(url.slice('https://wa.me/?text='.length));
+    expect(text).toContain('Hi Bala');
+    expect(text).toContain('₹25.00');
+    expect(text).toContain('Goa trip');
+  });
+
+  it('does not offer a reminder to someone who owes another member', () => {
+    render(
+      <MemberBalances
+        transactions={[expense('a', 'A')]}
+        people={people}
+        currency="INR"
+        currentUserId="B"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show payments for Asha' }));
+    expect(screen.queryByRole('button', { name: /Remind .* on WhatsApp/ })).toBeNull();
+  });
+
+  it('shares every payment on WhatsApp for the group chat', () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    render(
+      <MemberBalances
+        transactions={[expense('a', 'A')]}
+        people={people}
+        currency="INR"
+        currentUserId="A"
+        groupName="Goa trip"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share on WhatsApp' }));
+    const text = decodeURIComponent(String(open.mock.calls[0][0]).slice('https://wa.me/?text='.length));
+    expect(text).toContain('Who pays whom in Goa trip:');
+    expect(text).toContain('Bala pays Asha ₹25.00');
+    expect(text).toContain('Dev pays Asha ₹25.00');
   });
 });
