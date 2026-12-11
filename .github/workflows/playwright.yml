@@ -18,10 +18,14 @@ jobs:
     - uses: actions/checkout@v4
     - uses: actions/setup-node@v4
       with:
-        node-version: lts/*
+        # lts/* now resolves to Node 26, where `playwright install` hangs after
+        # downloading Chromium. Node 22 is what the earlier runs used.
+        node-version: 22
+        cache: npm
     - name: Install dependencies
       run: npm ci
     - name: Install Playwright Browsers
+      timeout-minutes: 10
       run: npx playwright install --with-deps chromium
     - name: Build app
       run: npm run build
