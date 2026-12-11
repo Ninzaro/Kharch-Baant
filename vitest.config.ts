@@ -8,6 +8,11 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Placeholder values so modules that build the Supabase client at import time load in tests.
+    env: {
+      VITE_SUPABASE_URL: 'https://test.supabase.co',
+      VITE_SUPABASE_ANON_KEY: 'test-anon-key',
+    },
     // Exclude Playwright specs (tests/**) and stale parallel-session worktrees
     // (.claude/worktrees/**). Defaults include node_modules, dist, .{idea,git,cache}.
     exclude: [

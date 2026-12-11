@@ -287,6 +287,7 @@ const GroupView: React.FC<GroupViewProps> = ({
         groupName={group.name}
         transactions={transactions}
         people={people}
+        memberIds={group.members}
         currency={group.currency}
       />
     </div>
