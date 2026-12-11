@@ -165,6 +165,7 @@ const transformDbPersonToAppPerson = (dbPerson: DbPerson): Person => {
     authUserId: authUserId || undefined,
     isClaimed: (dbPerson as any).is_claimed ?? false,
     source: (dbPerson as any).source ?? 'manual',
+    upiId: (dbPerson as any).upi_id ?? undefined,
   };
 };
 
@@ -1329,6 +1330,7 @@ export const updatePerson = async (personId: string, updates: Partial<Person>): 
   const dbUpdates: Record<string, unknown> = {};
   if (updates.name !== undefined) dbUpdates.name = updates.name;
   if (updates.email !== undefined) dbUpdates.email = updates.email || null;
+  if (updates.upiId !== undefined) dbUpdates.upi_id = updates.upiId || null;
 
   const { data, error } = await supabase
     .from('people')

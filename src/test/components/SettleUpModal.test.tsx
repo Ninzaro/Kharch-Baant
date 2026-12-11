@@ -284,4 +284,50 @@ describe('SettleUpModal', () => {
       })
     );
   });
+
+  it('offers a UPI pay link when the receiver saved a UPI ID', () => {
+    const withUpi: Person[] = [
+      { id: 'p1', name: 'Alice', avatarUrl: '' },
+      { id: 'p2', name: 'Bob', avatarUrl: '', upiId: 'bob@oksbi' },
+    ];
+    render(
+      <SettleUpModal
+        open
+        onClose={() => {}}
+        groupId="g1"
+        members={withUpi}
+        paymentSources={paymentSources}
+        transactions={[]}
+        currency="INR"
+        defaultPayerId="p1"
+        defaultReceiverId="p2"
+        defaultAmount={250}
+      />
+    );
+    const link = screen.getByRole('link', { name: /pay .*250.* by upi/i });
+    const href = link.getAttribute('href') ?? '';
+    expect(href.startsWith('upi://pay?')).toBe(true);
+    const q = new URLSearchParams(href.slice('upi://pay?'.length));
+    expect(q.get('pa')).toBe('bob@oksbi');
+    expect(q.get('am')).toBe('250.00');
+  });
+
+  it('says when the receiver has no UPI ID yet', () => {
+    render(
+      <SettleUpModal
+        open
+        onClose={() => {}}
+        groupId="g1"
+        members={members}
+        paymentSources={paymentSources}
+        transactions={[]}
+        currency="INR"
+        defaultPayerId="p1"
+        defaultReceiverId="p2"
+        defaultAmount={250}
+      />
+    );
+    expect(screen.queryByRole('link', { name: /by upi/i })).toBeNull();
+    expect(screen.getByText(/Bob hasn't added a UPI ID yet/)).toBeInTheDocument();
+  });
 });

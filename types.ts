@@ -8,6 +8,8 @@ export type Person = {
     authUserId?: string;
     isClaimed?: boolean;
     source?: PersonSource;
+    /** UPI ID (handle@bank) the person saved so others can pay them. */
+    upiId?: string;
 };
 
 export type Currency = string;
