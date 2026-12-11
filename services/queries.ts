@@ -10,7 +10,17 @@ export const qk = {
   transactions: (personId?: string) => ['transactions', personId] as const,
   paymentSources: (personId?: string) => ['paymentSources', personId] as const,
   people: (personId?: string) => ['people', personId] as const,
+  seatClaims: (groupId?: string) => ['seatClaims', groupId] as const,
 }
+
+// Pending "that's me" requests (group owner only)
+export const useSeatClaimsQuery = (groupId?: string, enabled = true) =>
+  useQuery({
+    queryKey: qk.seatClaims(groupId),
+    queryFn: () => api.listGroupSeatClaims(groupId as string),
+    enabled: !!groupId && enabled,
+    refetchInterval: 60_000,
+  })
 
 // Groups
 export const useGroupsQuery = (personId?: string) =>

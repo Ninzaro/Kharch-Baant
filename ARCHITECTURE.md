@@ -277,7 +277,7 @@ Unauthenticated native launch: `WelcomeScreen` → Get started → `AuthScreen`.
 | **Forms / inputs** | `FilterBar`, `CurrencySelector`, `LanguageSelector`, `ThemeToggle`, `DataExport` | Pure-ish leaf components. |
 | **Auth** | `auth/UserMenu`, `auth/UserProfile`, `auth/AuthLayout`, `auth/SimpleAuth` | Subdirectory pattern — follow this when a family grows. |
 | **Utilities** | `Avatar`, `ApiStatusIndicator`, `AboutSection` | |
-| **Specialized** | `Icons.tsx`, `InvitePage.tsx`, `AdminDeletionRequestsPanel.tsx`, `DangerZone.tsx`, `DebugPanel.tsx` | |
+| **Specialized** | `Icons.tsx`, `InvitePage.tsx`, `SeatPickerModal.tsx`, `SeatClaimRequests.tsx`, `AdminDeletionRequestsPanel.tsx`, `DangerZone.tsx`, `DebugPanel.tsx` | |
 
 **Rule:** if a family reaches ~6+ files, move it into a subdirectory (`components/<family>/`).
 
@@ -361,6 +361,7 @@ Supabase Postgres. Schema in `supabase-schema.sql`; deltas in `migrations/` and 
 | `transactions` | Expenses, settlements, adjustments. `payers`, `split_participants` are JSONB. |
 | `payment_sources` | Cards / UPI / cash / other. `details` is JSONB. |
 | `group_invites` | Shareable token-based invites with usage limits + expiry. |
+| `group_seat_claims` | Pending "that's me" requests: a joiner from an open group link picked a name-only member; the group owner approves (merges the placeholder into the joiner) or declines. Only reachable through RPCs. |
 | `email_invites` | Per-email invites with MailerSend tracking. |
 | `deletion_requests` | Group-deletion approval workflow. |
 

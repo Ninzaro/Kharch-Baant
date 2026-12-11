@@ -11,6 +11,7 @@ import Avatar from './Avatar';
 import DateFilterModal from './DateFilterModal';
 import GroupBalancesModal from './GroupBalancesModal';
 import GroupSummaryModal from './GroupSummaryModal';
+import SeatClaimRequests from './SeatClaimRequests';
 import { SettingsIcon, HomeIcon, ShareIcon, ChartIcon } from './icons/Icons';
 import { ButtonGroup, ButtonGroupItem } from './ui/button-group';
 
@@ -202,6 +203,11 @@ const GroupView: React.FC<GroupViewProps> = ({
           <ButtonGroupItem onClick={() => setIsBalancesModalOpen(true)}>Balances</ButtonGroupItem>
           <ButtonGroupItem onClick={onSettleUp}>Settle Up</ButtonGroupItem>
         </ButtonGroup>
+        <SeatClaimRequests
+          groupId={group.id}
+          isOwner={!!group.createdBy && group.createdBy === currentUserId}
+          currentUserId={currentUserId}
+        />
         <div ref={summaryRef}>
           <Dashboard
             transactions={transactions}

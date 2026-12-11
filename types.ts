@@ -370,16 +370,33 @@ export interface ValidateInviteResponse {
     inviter?: { name: string };
     /** First name of the name-only member this invite replaces. */
     seatName?: string;
+    /** Open links only: name-only members a joiner can say they are (owner approves). */
+    openSeats?: { id: string; name: string }[];
     error?: string;
 }
 
 export interface AcceptInviteRequest {
     inviteToken: string;
     personId: string; // Person who is accepting the invite
+    /** Name-only member the joiner says they are. Sends a request to the group owner. */
+    seatId?: string;
 }
 
 export interface AcceptInviteResponse {
     success: boolean;
     group?: Group;
+    /** True when the join waits for the group owner to approve a seat request. */
+    pending?: boolean;
     error?: string;
+}
+
+/** A joiner's request to take over a name-only member's spot (owner approves). */
+export interface SeatClaim {
+    id: string;
+    seatPersonId: string;
+    seatName: string;
+    claimantPersonId: string;
+    claimantName: string;
+    claimantEmail?: string;
+    createdAt: string;
 }

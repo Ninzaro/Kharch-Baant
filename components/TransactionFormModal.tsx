@@ -7,6 +7,7 @@ import CalendarModal from './CalendarModal';
 import Avatar from './Avatar';
 import { CalendarIcon, ChevronRightIcon, DeleteIcon, CheckIcon } from './icons/Icons'; // Assuming CheckIcon exists or I'll implement it
 import { isCentExact, toMinorUnits } from '../utils/money';
+import { materializeSplit } from '../utils/calculations';
 import { ButtonGroup, ButtonGroupItem } from './ui/button-group';
 import { Spinner } from './ui/spinner';
 
@@ -119,6 +120,17 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
     const [splitMode, setSplitMode] = useState<SplitMode>('equal');
     const [splitParticipants, setSplitParticipants] = useState<string[]>([]);
     const [customSplitValues, setCustomSplitValues] = useState<Map<string, number>>(new Map());
+
+    /** Split by shares: each selected person's amount of the total, rounded so it adds up exactly. */
+    const shareAmounts = useMemo(() => {
+        const total = Number(amount);
+        if (splitMode !== 'shares' || !total || total <= 0) return new Map<string, number>();
+        return materializeSplit(
+            'shares',
+            total,
+            splitParticipants.map(id => ({ personId: id, value: customSplitValues.get(id) || 0 })),
+        );
+    }, [splitMode, amount, splitParticipants, customSplitValues]);
 
     // Multiple Payers State
     const [payerMode, setPayerMode] = useState<'single' | 'multiple'>('single');
@@ -658,6 +670,16 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
 
                                                 <Avatar person={p} size="sm" />
                                                 <span className={`min-w-0 flex-1 text-xs font-medium truncate ${isSelected ? 'text-foreground' : 'text-muted-foreground'}`}>{p.name}</span>
+
+                                                {/* Split by shares: show this person's amount of the total */}
+                                                {splitMode === 'shares' && isSelected && (
+                                                    <span
+                                                        data-testid={`share-amount-${p.id}`}
+                                                        className="shrink-0 text-right text-[11px] tabular-nums text-muted-foreground"
+                                                    >
+                                                        {moneyMark}{(shareAmounts.get(p.id) ?? 0).toFixed(2)}
+                                                    </span>
+                                                )}
 
                                                 {/* Inline Input for Advanced Splits */}
                                                 {showInput && isSelected && (

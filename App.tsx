@@ -16,6 +16,7 @@ import { SettingsIcon } from './components/icons/Icons';
 import { useAuth } from './contexts/SupabaseAuthContext';
 import { UserMenu } from './components/auth/UserMenu';
 import InvitePage from './components/invite/InvitePage';
+import SeatPickerModal from './components/invite/SeatPickerModal';
 import { RealtimeStatus } from './components/RealtimeStatus';
 
 // Lazy-loaded modals — never needed at startup
@@ -180,6 +181,13 @@ const App: React.FC = () => {
         (selectedGroupTxCount === 0 ||
             Object.values(groupBalances ?? {}).every(b => typeof b === 'number' && Math.abs(b) < 0.01));
     const userSettled = currentUserId && Math.abs((groupBalances?.[currentUserId] ?? 0)) < 0.01;
+    // Open group link with name-only members: ask the joiner which one they are.
+    const [seatPicker, setSeatPicker] = useState<{
+        token: string;
+        personId: string;
+        groupName: string;
+        seats: { id: string; name: string }[];
+    } | null>(null);
     const [pendingDeleteTransaction, setPendingDeleteTransaction] = useState<Transaction | null>(null);
     const [isDeletingTransaction, setIsDeletingTransaction] = useState(false);
     const [pendingDeletePaymentSource, setPendingDeletePaymentSource] = useState<PaymentSource | null>(null);
@@ -253,13 +261,39 @@ const App: React.FC = () => {
                 return;
             }
 
-            // Accept the invite
+            // Open link into a group with name-only members: let the joiner say which one
+            // they are, so they don't end up as a duplicate person. Skip if already a member.
+            const alreadyMember = !!validation.group && groups.some(g => g.id === validation.group?.id);
+            if (validation.openSeats?.length && !alreadyMember) {
+                setSeatPicker({
+                    token: inviteToken,
+                    personId,
+                    groupName: validation.group?.name || 'this group',
+                    seats: validation.openSeats,
+                });
+                return;
+            }
+
+            await finishInviteAcceptance(inviteToken, personId);
+        } catch (error) {
+            console.error('❌ Error handling invite:', error);
+            toast.error(`Failed to process invite: ${error.message || error}`);
+            window.history.replaceState({}, '', '/');
+        }
+    };
+
+    const finishInviteAcceptance = async (inviteToken: string, personId: string, seatId?: string) => {
+        try {
             const result = await acceptInvite({
                 inviteToken,
-                personId
+                personId,
+                seatId,
             });
 
-            if (result.success) {
+            if (result.success && result.pending) {
+                window.history.replaceState({}, '', '/');
+                toast.success(`Request sent. You'll see "${result.group?.name || 'the group'}" once the group owner approves.`, { duration: 6000 });
+            } else if (result.success) {
                 // Clear the invite URL
                 window.history.replaceState({}, '', '/');
 
@@ -887,6 +921,24 @@ const App: React.FC = () => {
                         onArchive={(id) => handleArchivePaymentSource(id)}
                     />
                 </Suspense>
+            )}
+
+            {seatPicker && (
+                <SeatPickerModal
+                    open
+                    groupName={seatPicker.groupName}
+                    seats={seatPicker.seats}
+                    onChoose={async (seatId) => {
+                        const { token, personId } = seatPicker;
+                        await finishInviteAcceptance(token, personId, seatId);
+                        setSeatPicker(null);
+                    }}
+                    onCancel={() => {
+                        setSeatPicker(null);
+                        window.history.replaceState({}, '', '/');
+                        window.dispatchEvent(new Event('kb-invite-cleared'));
+                    }}
+                />
             )}
 
             {isSettleUpOpen && selectedGroup && (

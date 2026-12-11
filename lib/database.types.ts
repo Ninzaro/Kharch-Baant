@@ -572,7 +572,11 @@ export type Database = {
       /** Exact-token invite preview (anon + authenticated). Phase B. */
       get_invite_preview: { Args: { p_token: string }; Returns: Json }
       /** JWT-bound invite accept. Phase B. */
-      accept_group_invite: { Args: { p_token: string }; Returns: Json }
+      accept_group_invite: { Args: { p_token: string; p_seat_id?: string | null }; Returns: Json }
+      /** Owner-only list of pending "that's me" requests for name-only members. */
+      list_group_seat_claims: { Args: { p_group_id: string }; Returns: Json }
+      approve_group_seat_claim: { Args: { p_claim_id: string }; Returns: Json }
+      reject_group_seat_claim: { Args: { p_claim_id: string }; Returns: Json }
       /** Strip identity from the caller's people row. Play / GDPR. */
       anonymize_my_account: { Args: Record<string, never>; Returns: Json }
       ensure_my_person: { Args: { p_email?: string; p_name: string }; Returns: unknown }
