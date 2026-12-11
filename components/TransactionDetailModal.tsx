@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Transaction, Person, Group, PaymentSource } from '../types';
 import { calculateShares } from '../utils/calculations';
 import Avatar from './Avatar';
+import TransactionHistory from './TransactionHistory';
 import { TAGS } from '../types';
 
 interface TransactionDetailModalProps {
@@ -150,6 +151,7 @@ const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
                         <p className="text-muted-foreground">Split method: {transaction.split.mode}</p>
                         <p className="text-muted-foreground">Participants: {transaction.split.participants.length}</p>
                     </div>
+                    <TransactionHistory transaction={transaction} groupMembers={groupMembers} formatAmount={formatAmount} />
                 </div>
 
                 {/* Footer */}

@@ -61,7 +61,7 @@ export const getArchivedGroups = async (userId: string): Promise<Group[]> => {
   return groups;
 };
 import { supabase } from '../lib/supabase';
-import { Group, Transaction, PaymentSource, Person, GroupType, SplitParticipant, Payer } from '../types';
+import { Group, Transaction, TransactionChange, PaymentSource, Person, GroupType, SplitParticipant, Payer } from '../types';
 import type { DbGroup, DbTransaction, DbPaymentSource, DbPerson } from '../lib/supabase';
 import type { Json } from '../lib/database.types';
 import * as emailService from './emailService';
@@ -691,6 +691,24 @@ const TAG_EMOJIS: Record<string, string> = {
   Food: '🍔', Groceries: '🛒', Transport: '🚕', Travel: '✈️',
   Housing: '🏠', Utilities: '💡', Entertainment: '🎬',
   Shopping: '🛍️', Health: '💊', Other: '📝',
+};
+
+/** Edits made to one transaction, newest first. Empty if none were logged. */
+export const getTransactionHistory = async (transactionId: string): Promise<TransactionChange[]> => {
+  const { data, error } = await supabase
+    .from('transaction_history')
+    .select('id, transaction_id, changed_by, changed_at, old_values, new_values')
+    .eq('transaction_id', transactionId)
+    .order('changed_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    transactionId: row.transaction_id,
+    changedBy: row.changed_by ?? undefined,
+    changedAt: row.changed_at,
+    oldValues: (row.old_values ?? {}) as Record<string, unknown>,
+    newValues: (row.new_values ?? {}) as Record<string, unknown>,
+  }));
 };
 
 export const batchApplyEmojisToGroupTransactions = async (groupId: string): Promise<void> => {
