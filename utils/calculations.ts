@@ -86,28 +86,73 @@ export function validateSplit(mode: SplitMode, amount: number, participants: Spl
     }
 }
 
-/** Normalize equal/shares splits to concrete monetary amounts (rounded) */
+/**
+ * Exact decimal for a JS number: value = numerator / 10^digits.
+ * Uses the shortest decimal string JS prints, which is what the user typed and
+ * what Postgres stores, so both sides split from the same weights.
+ */
+function toScaledBigInt(n: number): { numerator: bigint; digits: number } {
+    let text = String(n);
+    if (/e/i.test(text)) text = n.toFixed(20).replace(/0+$/, '').replace(/\.$/, '');
+    const negative = text.startsWith('-');
+    if (negative) text = text.slice(1);
+    const [whole, fraction = ''] = text.split('.');
+    const numerator = BigInt(whole + fraction) * (negative ? -1n : 1n);
+    return { numerator, digits: fraction.length };
+}
+
+/**
+ * Split a whole number of minor units (paise) by weights, exactly.
+ * Each person gets floor(amount * weight / denominator); the leftover units go
+ * one each to the largest remainders, ties in participant order. The database
+ * (app_private.group_balances_minor, leave_group) uses the same rule, so the
+ * balances the app shows are the ones settle-up checks.
+ */
+export function splitMinorUnits(amountMinor: number, weights: number[], denominator?: number): number[] {
+    if (weights.length === 0) return [];
+    const scaled = weights.map(toScaledBigInt);
+    const denom = denominator === undefined ? undefined : toScaledBigInt(denominator);
+    const digits = Math.max(...scaled.map(w => w.digits), denom?.digits ?? 0);
+    const lift = (v: { numerator: bigint; digits: number }) => v.numerator * 10n ** BigInt(digits - v.digits);
+    const w = scaled.map(lift);
+    const total = denom ? lift(denom) : w.reduce((a, b) => a + b, 0n);
+    if (total <= 0n) return weights.map(() => 0);
+    const amount = BigInt(Math.round(amountMinor));
+    const parts = w.map((wi, i) => {
+        const product = amount * wi;
+        let base = product / total;
+        let remainder = product % total;
+        if (remainder < 0n) { base -= 1n; remainder += total; } // floor for negatives
+        return { i, base, remainder };
+    });
+    let extra = amount - parts.reduce((a, p) => a + p.base, 0n);
+    const order = [...parts].sort((a, b) => (a.remainder === b.remainder ? a.i - b.i : a.remainder > b.remainder ? -1 : 1));
+    for (const p of order) {
+        if (extra <= 0n) break;
+        p.base += 1n;
+        extra -= 1n;
+    }
+    return parts.map(p => Number(p.base));
+}
+
+/** Normalize equal/shares/percentage splits to concrete amounts in whole minor units */
 export function materializeSplit(mode: SplitMode, amount: number, participants: SplitParticipant[]): Map<string, number> {
     const map = new Map<string, number>();
     if (participants.length === 0) return map;
+    const setMinor = (minor: number[]) =>
+        minor.forEach((v, idx) => map.set(participants[idx].personId, v / 100));
     if (mode === 'equal') {
-        const raw = participants.map(()=> amount / participants.length);
-        const rounded = distributeRounding(raw, amount);
-        rounded.forEach((v, idx) => map.set(participants[idx].personId, v));
+        setMinor(splitMinorUnits(toMinorUnits(amount), participants.map(() => 1)));
         return map;
     }
     if (mode === 'shares') {
         const totalShares = participants.reduce((s,p)=> s + p.value, 0);
         if (totalShares === 0) return map;
-        const raw = participants.map(p => amount * (p.value / totalShares));
-        const rounded = distributeRounding(raw, amount);
-        rounded.forEach((v, idx) => map.set(participants[idx].personId, v));
+        setMinor(splitMinorUnits(toMinorUnits(amount), participants.map(p => p.value)));
         return map;
     }
     if (mode === 'percentage') {
-        const raw = participants.map(p => amount * (p.value / 100));
-        const rounded = distributeRounding(raw, amount);
-        rounded.forEach((v, idx) => map.set(participants[idx].personId, v));
+        setMinor(splitMinorUnits(toMinorUnits(amount), participants.map(p => p.value), 100));
         return map;
     }
     // unequal already concrete values; small normalization for rounding mismatch
