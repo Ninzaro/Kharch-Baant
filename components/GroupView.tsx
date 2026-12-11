@@ -218,11 +218,7 @@ const GroupView: React.FC<GroupViewProps> = ({
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
-          <div className="lg:col-span-2 relative pl-6">
-            {/* Decorative Circuit Line */}
-            <div className="absolute left-0 top-3 bottom-0 w-0.5 bg-gradient-to-b from-primary via-accent to-transparent shadow-[0_0_15px_hsl(var(--primary)/0.6)] rounded-full opacity-70" aria-hidden="true">
-              <div className="absolute -top-1 -left-[3px] w-2 h-2 rounded-full bg-primary shadow-[0_0_10px_hsl(var(--primary))] animate-pulse"></div>
-            </div>
+          <div className="lg:col-span-2">
 
             <h2 className="text-xl font-semibold mb-4 text-foreground">Transactions</h2>
             <FilterBar
