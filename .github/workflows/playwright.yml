@@ -11,7 +11,10 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       # Publishable keys only; the app shows a configuration error page without them.
-      VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
+      # Clerk's production key only works on the app's own domain, so the sign-in
+      # screen never loads on localhost. A development instance key (pk_test_...)
+      # stored as PLAYWRIGHT_CLERK_PUBLISHABLE_KEY lets the sign-in test run.
+      VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.PLAYWRIGHT_CLERK_PUBLISHABLE_KEY || secrets.VITE_CLERK_PUBLISHABLE_KEY }}
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
     steps:
