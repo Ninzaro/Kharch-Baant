@@ -933,7 +933,8 @@ import {
   InvitePreviewGroup,
   ValidateInviteResponse,
   AcceptInviteRequest,
-  AcceptInviteResponse
+  AcceptInviteResponse,
+  SeatClaim
 } from '../types';
 
 // Helper function to generate secure random invite token
@@ -1121,6 +1122,7 @@ export const validateInvite = async (inviteToken: string): Promise<ValidateInvit
     group?: { id?: string; name?: string; currency?: string; group_type?: string };
     inviter?: { name?: string } | null;
     seat_name?: string | null;
+    open_seats?: { id?: string; name?: string }[] | null;
   } | null;
 
   if (!payload?.is_valid || !payload.invite || !payload.group) {
@@ -1154,6 +1156,11 @@ export const validateInvite = async (inviteToken: string): Promise<ValidateInvit
     group,
     inviter,
     seatName: payload.seat_name ? String(payload.seat_name) : undefined,
+    openSeats: Array.isArray(payload.open_seats)
+      ? payload.open_seats
+          .filter((s) => s?.id)
+          .map((s) => ({ id: String(s.id), name: String(s.name ?? '') }))
+      : undefined,
   };
 };
 
@@ -1162,10 +1169,11 @@ export const validateInvite = async (inviteToken: string): Promise<ValidateInvit
  * Membership is bound to the JWT subject (not client-supplied personId alone).
  */
 export const acceptInvite = async (request: AcceptInviteRequest): Promise<AcceptInviteResponse> => {
-  const { inviteToken } = request;
+  const { inviteToken, seatId } = request;
 
   const { data, error } = await supabase.rpc('accept_group_invite', {
     p_token: inviteToken,
+    ...(seatId ? { p_seat_id: seatId } : {}),
   });
 
   if (error) {
@@ -1179,12 +1187,24 @@ export const acceptInvite = async (request: AcceptInviteRequest): Promise<Accept
     group_id?: string;
     group_name?: string;
     already_member?: boolean;
+    pending?: boolean;
   } | null;
 
   if (!payload?.success) {
     return {
       success: false,
       error: payload?.error || 'Failed to join group',
+    };
+  }
+
+  // Seat request: the joiner is not a member until the group owner approves.
+  if (payload.pending) {
+    return {
+      success: true,
+      pending: true,
+      group: payload.group_id
+        ? ({ id: payload.group_id, name: payload.group_name || '', members: [] } as Group)
+        : undefined,
     };
   }
 
@@ -1216,6 +1236,48 @@ export const acceptInvite = async (request: AcceptInviteRequest): Promise<Accept
 
   return { success: true };
 };
+
+const parseRpcJson = <T>(data: unknown): T | null =>
+  (typeof data === 'string' ? JSON.parse(data) : data) as T | null;
+
+/**
+ * Pending "that's me" requests for name-only members of a group.
+ * Owner only: the RPC returns an empty list for anyone else.
+ */
+export const listGroupSeatClaims = async (groupId: string): Promise<SeatClaim[]> => {
+  const { data, error } = await supabase.rpc('list_group_seat_claims', { p_group_id: groupId });
+  if (error) throw error;
+  const rows = parseRpcJson<Array<Record<string, unknown>>>(data) ?? [];
+  return rows.map((r) => ({
+    id: String(r.id),
+    seatPersonId: String(r.seat_person_id),
+    seatName: String(r.seat_name ?? ''),
+    claimantPersonId: String(r.claimant_person_id),
+    claimantName: String(r.claimant_name ?? ''),
+    claimantEmail: r.claimant_email ? String(r.claimant_email) : undefined,
+    createdAt: String(r.created_at ?? ''),
+  }));
+};
+
+const runSeatClaimRpc = async (
+  fn: 'approve_group_seat_claim' | 'reject_group_seat_claim',
+  claimId: string,
+): Promise<{ success: boolean; error?: string }> => {
+  const { data, error } = await supabase.rpc(fn, { p_claim_id: claimId });
+  if (error) return { success: false, error: error.message };
+  const payload = parseRpcJson<{ success?: boolean; error?: string }>(data);
+  return payload?.success
+    ? { success: true }
+    : { success: false, error: payload?.error || 'Something went wrong' };
+};
+
+/** Owner approves: the joiner takes over the name-only member and their expenses. */
+export const approveGroupSeatClaim = (claimId: string) =>
+  runSeatClaimRpc('approve_group_seat_claim', claimId);
+
+/** Owner declines the request. The joiner is not added. */
+export const rejectGroupSeatClaim = (claimId: string) =>
+  runSeatClaimRpc('reject_group_seat_claim', claimId);
 
 /**
  * Deactivate an invite

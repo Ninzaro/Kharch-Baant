@@ -54,6 +54,9 @@ export const ensureUserExists = async (userId: string, userName: string, userEma
 export const anonymizeMyAccount = (): Promise<{ success: boolean; error?: string }> =>
   supabaseApi.anonymizeMyAccount();
 
+// SEAT CLAIMS (owner approves a joiner taking over a name-only member)
+export { listGroupSeatClaims, approveGroupSeatClaim, rejectGroupSeatClaim } from './supabaseApiService';
+
 // MEMBERSHIP HELPERS
 /** Claimed accounts are not inserted. They get a one-use email invite and join on accept. */
 export const inviteClaimedMember = async (

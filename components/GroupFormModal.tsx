@@ -519,6 +519,11 @@ const GroupFormModal: React.FC<GroupFormModalProps> = ({
                                     <span>Invite with Link</span>
                                 </button>
                             )}
+                            {group && canManageMembers && currentMembers.some(p => p.isClaimed === false && p.id !== currentUserId) && (
+                                <p className="text-xs text-muted-foreground">
+                                    Inviting someone you added by name? Tap Connect next to their name instead, so they keep their expenses.
+                                </p>
+                            )}
 
                             {canManageMembers && (
                                 <>
