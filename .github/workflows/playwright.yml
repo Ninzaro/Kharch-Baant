@@ -19,8 +19,8 @@ jobs:
     - uses: actions/setup-node@v4
       with:
         # lts/* now resolves to Node 26, where `playwright install` hangs after
-        # downloading Chromium. Node 22 is what the earlier runs used.
-        node-version: 22
+        # downloading Chromium. Earlier runs used Node 24 and installed fine.
+        node-version: 24
         cache: npm
     - name: Install dependencies
       run: npm ci
