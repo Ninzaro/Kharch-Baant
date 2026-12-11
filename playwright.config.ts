@@ -116,8 +116,10 @@ export default defineConfig({
 
   /* Spin up the dev server automatically when running locally or in CI.
      Set PLAYWRIGHT_BASE_URL to override (e.g. point at a preview deployment). */
+  /* On CI, serve the production build so the PWA manifest exists (the dev
+     server does not generate it). The workflow runs `npm run build` first. */
   webServer: process.env.PLAYWRIGHT_BASE_URL ? undefined : {
-    command: 'npm run dev',
+    command: process.env.CI ? 'npm run preview -- --port 3000 --strictPort' : 'npm run dev',
     url: 'http://localhost:3000',
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
