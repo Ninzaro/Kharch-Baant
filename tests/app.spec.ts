@@ -22,7 +22,13 @@ test.describe('App shell', () => {
   });
 
   test('unauthenticated root redirects to sign-in or renders sign-in UI', async ({ page }) => {
+    // TEMP diagnostics
+    page.on('console', (m) => console.log('[console]', m.type(), m.text().slice(0, 300)));
+    page.on('requestfailed', (r) => console.log('[requestfailed]', r.url().slice(0, 120), r.failure()?.errorText));
+    page.on('response', (r) => { if (r.status() >= 400) console.log('[http]', r.status(), r.url().slice(0, 120)); });
     await page.goto('/');
+    await page.waitForTimeout(12_000);
+    console.log('[body]', (await page.locator('body').innerText()).slice(0, 500));
     // Clerk either redirects to /sign-in or renders its embedded component in-place.
     // Either way the sign-in heading / button should appear within 10 s.
     await expect(page.getByRole('heading', { name: /sign in/i })).toBeVisible({ timeout: 15_000 });
