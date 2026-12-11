@@ -13,7 +13,6 @@ import { Person } from '../types';
 import type { Theme } from '../store/appStore';
 import toast from 'react-hot-toast';
 import { updateUserAvatar, updatePerson } from '../services/supabaseApiService';
-import { isValidUpiId, normalizeUpiId } from '../utils/upi';
 import { useAuth } from '../contexts/SupabaseAuthContext';
 import { useUser } from '@clerk/clerk-react';
 import { qk } from '../services/queries';
@@ -48,39 +47,12 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
   const [avatarUrl, setAvatarUrl] = useState<string | null>(currentUserPerson?.avatarUrl || null);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [upiId, setUpiId] = useState(currentUserPerson?.upiId ?? '');
-  const [isSavingUpi, setIsSavingUpi] = useState(false);
 
   useEffect(() => {
     if (currentUserPerson) {
       setAvatarUrl(currentUserPerson.avatarUrl || null);
-      setUpiId(currentUserPerson.upiId ?? '');
     }
   }, [currentUserPerson]);
-
-  const savedUpiId = currentUserPerson?.upiId ?? '';
-  const upiDraft = normalizeUpiId(upiId);
-  const upiChanged = upiDraft !== savedUpiId;
-  const upiError = upiDraft && !isValidUpiId(upiDraft) ? 'Use the form name@bank, like ninad@oksbi.' : '';
-
-  const handleSaveUpi = async () => {
-    if (!currentUserPerson || upiError || !upiChanged) return;
-    setIsSavingUpi(true);
-    try {
-      const updated = await updatePerson(currentUserPerson.id, { upiId: upiDraft });
-      updateLocalPerson(updated);
-      queryClient.setQueriesData<Person[]>({ queryKey: ['people'] }, (old) =>
-        old?.map((p) => (p.id === updated.id ? { ...p, upiId: updated.upiId } : p)),
-      );
-      void queryClient.invalidateQueries({ queryKey: qk.people(currentUserPerson.id) });
-      toast.success(upiDraft ? 'UPI ID saved' : 'UPI ID removed');
-    } catch (error) {
-      console.error('Failed to save UPI ID', error);
-      toast.error('Could not save your UPI ID. Try again.');
-    } finally {
-      setIsSavingUpi(false);
-    }
-  };
 
   const syncAvatarToCaches = (nextAvatar: string) => {
     if (!currentUserPerson) return;
@@ -276,40 +248,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                   </p>
                 </div>
               </div>
-            </div>
-          )}
-
-          {/* UPI ID: lets group members pay you from Settle Up */}
-          {currentUserId && currentUserPerson && (
-            <div className="flex flex-col gap-2 bg-card p-4 rounded-xl border border-border">
-              <label htmlFor="settings-upi" className="text-primary text-sm font-medium uppercase tracking-wider">Your UPI ID</label>
-              <p className="text-xs text-muted-foreground">
-                People in your groups see this so they can pay you by UPI when they settle up.
-              </p>
-              <div className="flex gap-2">
-                <input
-                  id="settings-upi"
-                  type="text"
-                  inputMode="email"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  value={upiId}
-                  onChange={(e) => setUpiId(e.target.value)}
-                  placeholder="name@bank"
-                  aria-invalid={Boolean(upiError)}
-                  className="flex-1 min-w-0 bg-background text-foreground rounded-md px-3 py-2 border border-border focus:outline-none focus:ring-2 focus:ring-ring text-sm"
-                />
-                <button
-                  type="button"
-                  onClick={handleSaveUpi}
-                  disabled={isSavingUpi || !upiChanged || Boolean(upiError)}
-                  className="px-3 py-2 bg-primary hover:bg-primary/90 text-primary-foreground text-sm rounded-md transition-colors disabled:opacity-50"
-                >
-                  {isSavingUpi ? 'Saving...' : 'Save'}
-                </button>
-              </div>
-              {upiError && <p className="text-xs text-destructive">{upiError}</p>}
             </div>
           )}
 

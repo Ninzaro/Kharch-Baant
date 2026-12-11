@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildUpiPayLink, isValidUpiId, normalizeUpiId } from './upi';
+import { buildUpiPayLink, getRememberedUpiId, isValidUpiId, normalizeUpiId, rememberUpiId } from './upi';
 
 describe('upi', () => {
     it('accepts common UPI IDs and rejects others', () => {
@@ -20,5 +20,16 @@ describe('upi', () => {
         expect(q.get('am')).toBe('1031.00');
         expect(q.get('cu')).toBe('INR');
         expect(q.get('tn')).toBe('KanhaTigers settle up');
+    });
+
+    it('remembers UPI IDs per person on this device', () => {
+        localStorage.removeItem('kb.upiIds');
+        expect(getRememberedUpiId('p1')).toBe('');
+        rememberUpiId('p1', 'ajay@ybl');
+        rememberUpiId('p2', 'ninad@oksbi');
+        expect(getRememberedUpiId('p1')).toBe('ajay@ybl');
+        expect(getRememberedUpiId('p2')).toBe('ninad@oksbi');
+        localStorage.setItem('kb.upiIds', 'not json');
+        expect(getRememberedUpiId('p1')).toBe('');
     });
 });

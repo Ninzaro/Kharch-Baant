@@ -9,7 +9,7 @@ import { ButtonGroup, ButtonGroupItem } from './ui/button-group';
 import { Spinner } from './ui/spinner';
 import toast from 'react-hot-toast';
 import { offlineSavedMessage } from '../lib/outbox';
-import { buildUpiPayLink } from '../utils/upi';
+import { buildUpiPayLink, getRememberedUpiId, isValidUpiId, normalizeUpiId, rememberUpiId } from '../utils/upi';
 
 interface SettleUpModalProps {
   open: boolean;
@@ -152,22 +152,19 @@ const SettleUpModal: React.FC<SettleUpModalProps> = ({ open, onClose, groupId, m
     return new Intl.NumberFormat('en-IN', { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(v);
   };
 
-  // UPI: only for new INR settlements where the receiver has saved a UPI ID
+  // UPI: for new INR settlements. The payer types the receiver's UPI ID here;
+  // it is remembered on this device only. The phone then offers its UPI apps.
   const receiver = members.find(m => m.id === receiverId);
   const showUpi = currency === 'INR' && !isEditing && Boolean(payerId && receiverId) && !isSelfSelect && amountNumber > 0;
-  const upiLink = showUpi && receiver?.upiId
-    ? buildUpiPayLink({ upiId: receiver.upiId, name: receiver.name, amount: amountNumber, note: note || 'Kharch-Baant settle up' })
+  const [upiInput, setUpiInput] = useState('');
+  useEffect(() => {
+    if (receiverId) setUpiInput(getRememberedUpiId(receiverId));
+  }, [receiverId]);
+  const upiId = normalizeUpiId(upiInput);
+  const upiValid = isValidUpiId(upiId);
+  const upiLink = showUpi && upiValid && receiver
+    ? buildUpiPayLink({ upiId, name: receiver.name, amount: amountNumber, note: note || 'Kharch-Baant settle up' })
     : null;
-
-  const copyUpiId = async () => {
-    if (!receiver?.upiId) return;
-    try {
-      await navigator.clipboard.writeText(receiver.upiId);
-      toast.success('UPI ID copied');
-    } catch {
-      toast.error('Could not copy. Long-press the UPI ID instead.');
-    }
-  };
 
   const getColor = (val: number) => {
     if (Math.abs(val) < 0.01) return 'text-muted-foreground';
@@ -360,29 +357,39 @@ const SettleUpModal: React.FC<SettleUpModalProps> = ({ open, onClose, groupId, m
 
         {/* UPI PAY */}
         {showUpi && (
-          upiLink ? (
-            <div className="rounded-xl border border-border p-4 space-y-3">
+          <div className="rounded-xl border border-border p-4 space-y-3">
+            <label htmlFor="settle-upi" className="block text-xs font-medium text-muted-foreground">
+              Pay by UPI: {receiver?.name}'s UPI ID
+            </label>
+            <input
+              id="settle-upi"
+              type="text"
+              inputMode="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={upiInput}
+              onChange={(e) => setUpiInput(e.target.value)}
+              placeholder="name@bank or number@upi"
+              className="w-full bg-background text-foreground rounded-lg p-2.5 border border-border focus:outline-none focus:ring-2 focus:ring-ring text-sm"
+            />
+            {upiLink ? (
               <a
                 href={upiLink}
+                onClick={() => receiverId && rememberUpiId(receiverId, upiId)}
                 className="flex w-full items-center justify-center h-11 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-medium transition-colors"
               >
                 Pay {format(amountNumber)} by UPI
               </a>
-              <p className="text-xs text-muted-foreground">
-                Opens your UPI app with {receiver?.name}'s UPI ID and the amount filled in. Once the payment goes through, come back and tap Record settlement.
-              </p>
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="min-w-0 break-all text-foreground select-all">{receiver?.upiId}</span>
-                <button type="button" onClick={copyUpiId} className="shrink-0 text-primary hover:underline">
-                  Copy UPI ID
-                </button>
-              </div>
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground text-center">
-              {receiver?.name} hasn't added a UPI ID yet. They can add one in Settings.
+            ) : (
+              <button type="button" disabled className="w-full h-11 rounded-md bg-primary text-primary-foreground font-medium opacity-50">
+                Pay {format(amountNumber)} by UPI
+              </button>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Your phone asks which UPI app to use, like GPay or PhonePe, with the amount filled in. Once the payment goes through, come back and tap Record settlement.
             </p>
-          )
+          </div>
         )}
 
         {/* Validation Errors */}
