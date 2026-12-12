@@ -390,6 +390,31 @@ export type Database = {
         }
         Relationships: []
       }
+      recurring_expenses: {
+        Row: {
+          active: boolean
+          amount: number
+          created_at: string
+          created_by: string | null
+          description: string
+          frequency: string
+          group_id: string
+          id: string
+          next_date: string
+          paid_by_id: string
+          payers: Json | null
+          payment_source_id: string | null
+          posted_count: number
+          split_mode: string
+          split_participants: Json
+          start_date: string
+          stopped_reason: string | null
+          tag: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       transaction_history: {
         Row: {
           changed_at: string
@@ -438,6 +463,7 @@ export type Database = {
           tag: string
           type: string
           updated_at: string | null
+          recurring_id?: string | null
         }
         Insert: {
           amount: number
@@ -605,6 +631,12 @@ export type Database = {
       accept_group_invite: { Args: { p_token: string; p_seat_id?: string | null }; Returns: Json }
       /** Owner-only list of pending "that's me" requests for name-only members. */
       list_group_seat_claims: { Args: { p_group_id: string }; Returns: Json }
+      /** Turn repeat on for an expense; it becomes the first copy. Returns the series id. */
+      start_recurring_expense: { Args: { p_transaction_id: string; p_frequency: string }; Returns: string }
+      /** Stop a series. Copies already added stay. */
+      stop_recurring_expense: { Args: { p_recurring_id: string }; Returns: undefined }
+      /** Add every copy that has come due in a group. Returns how many were added. */
+      post_due_recurring_expenses: { Args: { p_group_id: string }; Returns: number }
       approve_group_seat_claim: { Args: { p_claim_id: string }; Returns: Json }
       reject_group_seat_claim: { Args: { p_claim_id: string }; Returns: Json }
       /** Strip identity from the caller's people row. Play / GDPR. */

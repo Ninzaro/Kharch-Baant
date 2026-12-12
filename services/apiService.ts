@@ -55,7 +55,13 @@ export const anonymizeMyAccount = (): Promise<{ success: boolean; error?: string
   supabaseApi.anonymizeMyAccount();
 
 // TRANSACTION HISTORY
-export { getTransactionHistory } from './supabaseApiService';
+export {
+    getTransactionHistory,
+    startRecurringExpense,
+    stopRecurringExpense,
+    postDueRecurringExpenses,
+    getRecurringExpenses,
+} from './supabaseApiService';
 
 // SEAT CLAIMS (owner approves a joiner taking over a name-only member)
 export { listGroupSeatClaims, approveGroupSeatClaim, rejectGroupSeatClaim } from './supabaseApiService';

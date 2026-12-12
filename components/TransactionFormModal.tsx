@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Transaction, Person, TAGS, Tag, PaymentSource, SplitMode, Split, SplitParticipant, Payer } from '../types';
+import { Transaction, Person, TAGS, Tag, PaymentSource, SplitMode, Split, SplitParticipant, Payer, RecurringFrequency } from '../types';
+import { REPEAT_OPTIONS, nextRepeatDate, shortDay } from '../utils/recurring';
 import { classifyDescription } from '../services/tagClassifier';
 import { getIconForCategory } from '../services/geminiService';
 import CalendarModal from './CalendarModal';
@@ -20,6 +21,8 @@ interface TransactionFormModalProps {
     onSave: (
         transaction: Omit<Transaction, 'id' | 'groupId'>,
         clientTransactionId?: string,
+        /** Set when a new expense should be added again on a schedule. */
+        repeat?: RecurringFrequency,
     ) => void | Promise<void>;
     transaction: Transaction | null;
     people: Person[];
@@ -111,6 +114,7 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
     const [paymentMenuOpen, setPaymentMenuOpen] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [comment, setComment] = useState('');
+    const [repeat, setRepeat] = useState<RecurringFrequency | ''>('');
     const submissionRef = useRef<{ fingerprint: string; transactionId: string } | null>(null);
 
     // UI State
@@ -159,6 +163,7 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
         setPaymentSourceId(defaultCash?.id);
         setPaymentMenuOpen(false);
         setComment('');
+        setRepeat('');
         setSplitMode('equal');
         setSplitParticipants(people.map(p => p.id));
         setCustomSplitValues(new Map());
@@ -184,6 +189,7 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
                 setTagManuallySet(true); // preserve existing category; do not auto-overwrite on edit
                 setPaymentSourceId(source.paymentSourceId);
                 setComment(source.comment || '');
+                setRepeat('');
                 setSplitMode(source.split.mode);
                 setSplitParticipants(source.split.participants.map(p => p.personId));
                 setCustomSplitValues(new Map(source.split.participants.map(p => [p.personId, p.value])));
@@ -477,6 +483,7 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
             await onSave(
                 transactionData,
                 transaction ? undefined : submissionRef.current.transactionId,
+                transaction || !repeat ? undefined : repeat,
             );
         } finally {
             setSubmitting(false);
@@ -795,6 +802,29 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
                                     <CalendarIcon className="w-3.5 h-3.5 text-muted-foreground shrink-0 ml-1" />
                                 </button>
                             </div>
+
+                            {/* Repeat (new expenses only) */}
+                            {!transaction && (
+                                <div className="col-span-2">
+                                    <label htmlFor="expense-repeat" className="block text-[10px] font-bold uppercase tracking-wider mb-1 text-muted-foreground">Repeat</label>
+                                    <select
+                                        id="expense-repeat"
+                                        value={repeat}
+                                        onChange={e => setRepeat(e.target.value as RecurringFrequency | '')}
+                                        className="w-full bg-overlay/20 text-xs rounded-xl p-2.5 border border-border transition-all appearance-none"
+                                    >
+                                        <option value="" className="bg-background text-foreground">Doesn't repeat</option>
+                                        {REPEAT_OPTIONS.map(o => (
+                                            <option key={o.value} value={o.value} className="bg-background text-foreground">{o.label}</option>
+                                        ))}
+                                    </select>
+                                    {repeat && (
+                                        <p className="mt-1 text-[11px] text-muted-foreground">
+                                            Added again on {shortDay(nextRepeatDate(date, repeat))}, then {REPEAT_OPTIONS.find(o => o.value === repeat)?.label.toLowerCase()}.
+                                        </p>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     </div>
 

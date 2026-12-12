@@ -12,6 +12,7 @@ import DateFilterModal from './DateFilterModal';
 import GroupBalancesModal from './GroupBalancesModal';
 import GroupSummaryModal from './GroupSummaryModal';
 import SeatClaimRequests from './SeatClaimRequests';
+import RecurringExpenses from './RecurringExpenses';
 import { involvesPerson } from '../utils/involvesPerson';
 import { SettingsIcon, HomeIcon, ShareIcon, ChartIcon } from './icons/Icons';
 import { ButtonGroup, ButtonGroupItem } from './ui/button-group';
@@ -215,6 +216,12 @@ const GroupView: React.FC<GroupViewProps> = ({
           groupId={group.id}
           isOwner={!!group.createdBy && group.createdBy === currentUserId}
           currentUserId={currentUserId}
+        />
+        <RecurringExpenses
+          groupId={group.id}
+          currency={group.currency}
+          currentUserId={currentUserId}
+          groupOwnerId={group.createdBy}
         />
         <div ref={summaryRef}>
           <Dashboard

@@ -293,6 +293,26 @@ export type Transaction = {
     createdAt?: string;
     /** On this device until the offline queue syncs. Never sent to the server. */
     pendingSync?: boolean;
+    /** The repeating series this expense belongs to. Read-only. */
+    recurringId?: string;
+};
+
+export type RecurringFrequency = 'weekly' | 'monthly' | 'yearly';
+
+/** An expense that is added again every week, month or year. */
+export type RecurringExpense = {
+    id: string;
+    groupId: string;
+    createdBy?: string;
+    description: string;
+    amount: number;
+    paidById: string;
+    frequency: RecurringFrequency;
+    startDate: string; // YYYY-MM-DD
+    nextDate: string; // YYYY-MM-DD
+    active: boolean;
+    /** 'stopped' when someone stopped it; 'could_not_add' when a copy could not be added. */
+    stoppedReason?: string;
 };
 
 /** One logged edit of a transaction: the fields that changed, before and after. */

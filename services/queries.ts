@@ -12,6 +12,7 @@ export const qk = {
   people: (personId?: string) => ['people', personId] as const,
   seatClaims: (groupId?: string) => ['seatClaims', groupId] as const,
   transactionHistory: (transactionId?: string) => ['transactionHistory', transactionId] as const,
+  recurringExpenses: (groupId?: string) => ['recurringExpenses', groupId] as const,
 }
 
 // Pending "that's me" requests (group owner only)
@@ -29,6 +30,15 @@ export const useTransactionHistoryQuery = (transactionId?: string, updatedAt?: s
     queryKey: [...qk.transactionHistory(transactionId), updatedAt],
     queryFn: () => api.getTransactionHistory(transactionId as string),
     enabled: !!transactionId,
+    retry: false,
+  })
+
+// Repeating expenses in one group
+export const useRecurringExpensesQuery = (groupId?: string) =>
+  useQuery({
+    queryKey: qk.recurringExpenses(groupId),
+    queryFn: () => api.getRecurringExpenses(groupId as string),
+    enabled: !!groupId,
     retry: false,
   })
 

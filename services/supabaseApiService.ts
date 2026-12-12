@@ -61,7 +61,7 @@ export const getArchivedGroups = async (userId: string): Promise<Group[]> => {
   return groups;
 };
 import { supabase } from '../lib/supabase';
-import { Group, Transaction, TransactionChange, PaymentSource, Person, GroupType, SplitParticipant, Payer } from '../types';
+import { Group, Transaction, TransactionChange, RecurringExpense, RecurringFrequency, PaymentSource, Person, GroupType, SplitParticipant, Payer } from '../types';
 import type { DbGroup, DbTransaction, DbPaymentSource, DbPerson } from '../lib/supabase';
 import type { Json } from '../lib/database.types';
 import * as emailService from './emailService';
@@ -136,6 +136,7 @@ const transformDbTransactionToAppTransaction = (dbTransaction: DbTransaction): T
     updatedAt: dbTransaction.updated_at ?? undefined,
     createdBy: dbTransaction.created_by ?? undefined,
     createdAt: dbTransaction.created_at ?? undefined,
+    recurringId: (dbTransaction as { recurring_id?: string | null }).recurring_id ?? undefined,
     split: {
       mode: dbTransaction.split_mode as Transaction['split']['mode'],
       participants,
@@ -708,6 +709,56 @@ export const getTransactionHistory = async (transactionId: string): Promise<Tran
     changedAt: row.changed_at,
     oldValues: (row.old_values ?? {}) as Record<string, unknown>,
     newValues: (row.new_values ?? {}) as Record<string, unknown>,
+  }));
+};
+
+/** Repeat an expense every week, month or year. It becomes the first copy. */
+export const startRecurringExpense = async (
+  transactionId: string,
+  frequency: RecurringFrequency,
+): Promise<string> => {
+  const { data, error } = await supabase.rpc('start_recurring_expense', {
+    p_transaction_id: transactionId,
+    p_frequency: frequency,
+  });
+  if (error) throw error;
+  return String(data);
+};
+
+/** Stop a repeating expense. Copies already added stay. */
+export const stopRecurringExpense = async (recurringId: string): Promise<void> => {
+  const { error } = await supabase.rpc('stop_recurring_expense', { p_recurring_id: recurringId });
+  if (error) throw error;
+};
+
+/** Add the repeating expenses that have come due in a group. Returns how many were added. */
+export const postDueRecurringExpenses = async (groupId: string): Promise<number> => {
+  const { data, error } = await supabase.rpc('post_due_recurring_expenses', { p_group_id: groupId });
+  if (error) throw error;
+  return Number(data ?? 0);
+};
+
+/** Repeating expenses in a group, the running ones first. */
+export const getRecurringExpenses = async (groupId: string): Promise<RecurringExpense[]> => {
+  const { data, error } = await supabase
+    .from('recurring_expenses')
+    .select('id, group_id, created_by, description, amount, paid_by_id, frequency, start_date, next_date, active, stopped_reason')
+    .eq('group_id', groupId)
+    .order('active', { ascending: false })
+    .order('next_date', { ascending: true });
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    groupId: row.group_id,
+    createdBy: row.created_by ?? undefined,
+    description: row.description,
+    amount: Number(row.amount),
+    paidById: row.paid_by_id,
+    frequency: row.frequency as RecurringFrequency,
+    startDate: row.start_date,
+    nextDate: row.next_date,
+    active: row.active,
+    stoppedReason: row.stopped_reason ?? undefined,
   }));
 };
 
