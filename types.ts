@@ -310,6 +310,8 @@ export type TransactionChange = {
 
 export type Filter = {
     tag: string; // 'all' or a Tag
+    /** Only transactions this person paid for or has a share in. Unset or 'all' for everyone. */
+    person?: string;
     dateRange?: {
         start: string; // YYYY-MM-DD
         end: string;   // YYYY-MM-DD

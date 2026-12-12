@@ -11,6 +11,9 @@ interface FilterBarProps {
   searchQuery: string;
   onSearchChange: React.Dispatch<React.SetStateAction<string>>;
   onDateFilterClick: () => void;
+  /** Group members, for the filter by person. */
+  people?: Person[];
+  currentUserId?: string;
 }
 
 const FilterBar: React.FC<FilterBarProps> = ({
@@ -21,6 +24,8 @@ const FilterBar: React.FC<FilterBarProps> = ({
   searchQuery,
   onSearchChange,
   onDateFilterClick,
+  people = [],
+  currentUserId,
 }) => {
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
 
@@ -67,6 +72,22 @@ const FilterBar: React.FC<FilterBarProps> = ({
               </option>
             ))}
           </select>
+
+          {people.length > 1 && (
+            <select
+              value={filters.person ?? 'all'}
+              onChange={(e) => onFilterChange((prev) => ({ ...prev, person: e.target.value }))}
+              aria-label="Filter by person"
+              className="w-full md:w-auto flex-1 bg-muted text-foreground rounded-md p-2 border border-border focus:ring-2 focus:ring-ring focus:border-ring"
+            >
+              <option value="all">Everyone</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.id === currentUserId ? `Me (${p.name})` : p.name}
+                </option>
+              ))}
+            </select>
+          )}
 
           <button
             type="button"

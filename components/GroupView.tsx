@@ -12,6 +12,7 @@ import DateFilterModal from './DateFilterModal';
 import GroupBalancesModal from './GroupBalancesModal';
 import GroupSummaryModal from './GroupSummaryModal';
 import SeatClaimRequests from './SeatClaimRequests';
+import { involvesPerson } from '../utils/involvesPerson';
 import { SettingsIcon, HomeIcon, ShareIcon, ChartIcon } from './icons/Icons';
 import { ButtonGroup, ButtonGroupItem } from './ui/button-group';
 
@@ -91,6 +92,13 @@ const GroupView: React.FC<GroupViewProps> = ({
       filtered = filtered.filter((t) => t.tag === filters.tag);
     }
 
+    // --- PERSON FILTER ---
+    // Ignored if that person isn't in this group (for example after switching groups).
+    if (filters.person && filters.person !== 'all' && groupMembers.some((p) => p.id === filters.person)) {
+      const personId = filters.person;
+      filtered = filtered.filter((t) => involvesPerson(t, personId));
+    }
+
     // --- DATE RANGE FILTER ---
     if (filters.dateRange?.start && filters.dateRange?.end) {
       const startDate = new Date(filters.dateRange.start);
@@ -126,7 +134,7 @@ const GroupView: React.FC<GroupViewProps> = ({
     });
 
     return filtered;
-  }, [transactions, filters, sortOption, searchQuery]);
+  }, [transactions, filters, sortOption, searchQuery, groupMembers]);
 
   const handleShare = async () => {
     const elementToCapture = summaryRef.current;
@@ -229,6 +237,8 @@ const GroupView: React.FC<GroupViewProps> = ({
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
               onDateFilterClick={() => setIsDateFilterOpen(true)}
+              people={groupMembers}
+              currentUserId={currentUserId}
             />
             <TransactionList
               transactions={filteredTransactions}
