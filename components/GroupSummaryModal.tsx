@@ -4,6 +4,7 @@ import { Transaction, Person, Currency, Tag } from '../types';
 import html2canvas from 'html2canvas';
 import GroupStatsPanel from './GroupStatsPanel';
 import MonthlySpending from './MonthlySpending';
+import { groupSpreadsheetCsv, spreadsheetFileName } from '../utils/groupSpreadsheet';
 
 interface GroupSummaryModalProps {
     isOpen: boolean;
@@ -124,6 +125,29 @@ const GroupSummaryModal: React.FC<GroupSummaryModalProps> = ({ isOpen, onClose, 
         }
     };
 
+    /** Every transaction as a spreadsheet (CSV), shared on phones and downloaded elsewhere. */
+    const handleDownloadSpreadsheet = async () => {
+        const csv = groupSpreadsheetCsv(transactions, people, memberIds);
+        const name = spreadsheetFileName(groupName);
+        // The leading BOM makes Excel read ₹ and other non-English text correctly.
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+        const file = new File([blob], name, { type: 'text/csv' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+                await navigator.share({ files: [file], title: `${groupName} expenses` });
+                return;
+            } catch (err) {
+                if ((err as Error)?.name === 'AbortError') return;
+            }
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
     const saveAsImage = (canvas: HTMLCanvasElement) => {
         const link = document.createElement('a');
         link.download = `summary-${groupName}.png`;
@@ -164,6 +188,15 @@ const GroupSummaryModal: React.FC<GroupSummaryModalProps> = ({ isOpen, onClose, 
                     <button onClick={onClose} className="px-4 py-2 text-muted-foreground hover:bg-foreground/5 rounded-lg transition-colors">
                         Close
                     </button>
+                    <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={handleDownloadSpreadsheet}
+                        disabled={transactions.length === 0}
+                        className="px-4 py-2 text-foreground hover:bg-foreground/5 rounded-lg transition-colors font-medium disabled:opacity-50"
+                    >
+                        Spreadsheet
+                    </button>
                     <button
                         onClick={handleShare}
                         disabled={isSharing}
@@ -178,6 +211,7 @@ const GroupSummaryModal: React.FC<GroupSummaryModalProps> = ({ isOpen, onClose, 
                             </>
                         )}
                     </button>
+                    </div>
                 </div>
             }
         >
