@@ -1061,6 +1061,8 @@ const App: React.FC = () => {
                         }}
                         groupMembers={groupMembers}
                         paymentSources={paymentSources}
+                        currentUserId={currentUserId}
+                        groupOwnerId={selectedGroup?.createdBy}
                         onEdit={(transaction) => {
                             setEditingTransaction(transaction);
                             setIsTransactionModalOpen(true);

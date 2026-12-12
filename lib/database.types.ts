@@ -415,6 +415,26 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      expense_comments: {
+        Row: {
+          author_id: string | null
+          body: string
+          created_at: string
+          group_id: string
+          id: string
+          transaction_id: string
+        }
+        Insert: {
+          author_id?: string | null
+          body: string
+          created_at?: string
+          group_id?: string
+          id?: string
+          transaction_id: string
+        }
+        Update: never
+        Relationships: []
+      }
       transaction_history: {
         Row: {
           changed_at: string

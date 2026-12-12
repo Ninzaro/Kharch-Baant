@@ -316,6 +316,16 @@ export type RecurringExpense = {
 };
 
 /** One logged edit of a transaction: the fields that changed, before and after. */
+/** A short note someone left on an expense. */
+export type ExpenseComment = {
+    id: string;
+    transactionId: string;
+    /** people.id of the writer. Empty when that person's account is gone. */
+    authorId?: string;
+    body: string;
+    createdAt: string;
+};
+
 export type TransactionChange = {
     id: string;
     transactionId: string;

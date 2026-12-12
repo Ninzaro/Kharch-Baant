@@ -3,6 +3,7 @@ import { Transaction, Person, PaymentSource } from '../types';
 import { calculateShares } from '../utils/calculations';
 import Avatar from './Avatar';
 import TransactionHistory from './TransactionHistory';
+import ExpenseComments from './ExpenseComments';
 
 const SPLIT_LABELS: Record<string, string> = {
     equal: 'equally',
@@ -20,6 +21,10 @@ interface TransactionDetailModalProps {
     /** Start a new expense prefilled from this one. */
     onDuplicate?: (transaction: Transaction) => void;
     onDelete?: (transaction: Transaction) => void;
+    /** people.id of whoever is signed in. */
+    currentUserId?: string;
+    /** people.id of the group owner. */
+    groupOwnerId?: string;
 }
 
 const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
@@ -29,7 +34,9 @@ const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
     onClose,
     onEdit,
     onDuplicate,
-    onDelete
+    onDelete,
+    currentUserId,
+    groupOwnerId,
 }) => {
     if (!transaction) return null;
 
@@ -184,6 +191,12 @@ const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
                         <p className="text-sm text-muted-foreground">This expense repeats. You can stop it from the group page.</p>
                     )}
 
+                    <ExpenseComments
+                        transactionId={transaction.id}
+                        groupMembers={groupMembers}
+                        currentUserId={currentUserId}
+                        groupOwnerId={groupOwnerId}
+                    />
                     <TransactionHistory transaction={transaction} groupMembers={groupMembers} formatAmount={formatAmount} />
                 </div>
 

@@ -61,6 +61,9 @@ export {
     stopRecurringExpense,
     postDueRecurringExpenses,
     getRecurringExpenses,
+    getExpenseComments,
+    addExpenseComment,
+    deleteExpenseComment,
 } from './supabaseApiService';
 
 // SEAT CLAIMS (owner approves a joiner taking over a name-only member)

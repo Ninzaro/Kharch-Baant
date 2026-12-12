@@ -61,7 +61,7 @@ export const getArchivedGroups = async (userId: string): Promise<Group[]> => {
   return groups;
 };
 import { supabase } from '../lib/supabase';
-import { Group, Transaction, TransactionChange, RecurringExpense, RecurringFrequency, PaymentSource, Person, GroupType, SplitParticipant, Payer } from '../types';
+import { Group, Transaction, TransactionChange, ExpenseComment, RecurringExpense, RecurringFrequency, PaymentSource, Person, GroupType, SplitParticipant, Payer } from '../types';
 import type { DbGroup, DbTransaction, DbPaymentSource, DbPerson } from '../lib/supabase';
 import type { Json } from '../lib/database.types';
 import * as emailService from './emailService';
@@ -1427,4 +1427,36 @@ export const anonymizeMyAccount = async (): Promise<{ success: boolean; error?: 
     return { success: false, error: payload?.error || 'Failed to delete account data' };
   }
   return { success: true };
+};
+
+/** Comments on one expense, oldest first. */
+export const getExpenseComments = async (transactionId: string): Promise<ExpenseComment[]> => {
+  const { data, error } = await supabase
+    .from('expense_comments')
+    .select('id, transaction_id, author_id, body, created_at')
+    .eq('transaction_id', transactionId)
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    transactionId: row.transaction_id,
+    authorId: row.author_id ?? undefined,
+    body: row.body,
+    createdAt: row.created_at,
+  }));
+};
+
+/** Leave a comment on an expense. The database fills in the group and the writer. */
+export const addExpenseComment = async (transactionId: string, body: string): Promise<void> => {
+  const text = body.trim();
+  if (!text) throw new Error('Write something first.');
+  if (text.length > 1000) throw new Error('Keep it under 1000 characters.');
+  const { error } = await supabase.from('expense_comments').insert({ transaction_id: transactionId, body: text });
+  if (error) throw error;
+};
+
+/** Remove a comment. Allowed for its writer and the group owner. */
+export const deleteExpenseComment = async (commentId: string): Promise<void> => {
+  const { error } = await supabase.from('expense_comments').delete().eq('id', commentId);
+  if (error) throw error;
 };

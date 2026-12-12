@@ -13,6 +13,7 @@ export const qk = {
   seatClaims: (groupId?: string) => ['seatClaims', groupId] as const,
   transactionHistory: (transactionId?: string) => ['transactionHistory', transactionId] as const,
   recurringExpenses: (groupId?: string) => ['recurringExpenses', groupId] as const,
+  expenseComments: (transactionId?: string) => ['expenseComments', transactionId] as const,
 }
 
 // Pending "that's me" requests (group owner only)
@@ -40,6 +41,16 @@ export const useRecurringExpensesQuery = (groupId?: string) =>
     queryFn: () => api.getRecurringExpenses(groupId as string),
     enabled: !!groupId,
     retry: false,
+  })
+
+// Comments on one expense
+export const useExpenseCommentsQuery = (transactionId?: string) =>
+  useQuery({
+    queryKey: qk.expenseComments(transactionId),
+    queryFn: () => api.getExpenseComments(transactionId as string),
+    enabled: !!transactionId,
+    retry: false,
+    refetchInterval: 30_000,
   })
 
 // Groups
