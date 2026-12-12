@@ -5,6 +5,9 @@ import TransactionItem from './TransactionItem';
 import TransactionDetailModal from './TransactionDetailModal';
 import { Person, Transaction } from '../types';
 
+// Edit history fetches from the server and has its own tests.
+vi.mock('./TransactionHistory', () => ({ default: () => null }));
+
 const people: Person[] = [
     { id: 'a', name: 'Saatvik Tiwari', avatarUrl: '' },
     { id: 'b', name: 'Ninad Sapre', avatarUrl: '' },
