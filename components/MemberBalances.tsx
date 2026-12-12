@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, MessageCircle } from 'lucide-react';
 import { Transaction, Person, Currency } from '../types';
 import Avatar from './Avatar';
 import { calculateGroupBalances, simplifyGroupDebts, SimplifiedTransfer } from '../utils/calculations';
+import { groupBalancesMessage, reminderMessage, whatsappShareUrl } from '../utils/whatsappReminder';
 
 interface MemberBalancesProps {
     transactions: Transaction[];
@@ -11,13 +12,18 @@ interface MemberBalancesProps {
     currentUserId: string;
     currentUserPerson?: Person | null;
     onSettlePair?: (payerId: string, receiverId: string, amount: number) => void;
+    groupName?: string;
+}
+
+function openWhatsApp(text: string) {
+    window.open(whatsappShareUrl(text), '_blank');
 }
 
 function nameOf(peopleMap: Map<string, Person>, id: string): string {
     return peopleMap.get(id)?.name ?? 'Former member';
 }
 
-const MemberBalances: React.FC<MemberBalancesProps> = ({ transactions, people, currency, currentUserId, onSettlePair }) => {
+const MemberBalances: React.FC<MemberBalancesProps> = ({ transactions, people, currency, currentUserId, onSettlePair, groupName }) => {
     const [openId, setOpenId] = useState<string | null>(null);
     const balances = useMemo(() => {
         const b = calculateGroupBalances(transactions);
@@ -34,7 +40,26 @@ const MemberBalances: React.FC<MemberBalancesProps> = ({ transactions, people, c
 
     return (
         <div className="bg-card backdrop-blur-md p-4 md:p-6 rounded-2xl shadow-sm border border-border">
-            <h3 className="text-lg font-semibold text-foreground mb-4">Member Balances</h3>
+            <div className="flex items-center justify-between gap-2 mb-4">
+                <h3 className="text-lg font-semibold text-foreground">Member Balances</h3>
+                {pairTransfers.length > 0 && (
+                    <button
+                        type="button"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-foreground hover:bg-muted"
+                        onClick={() => openWhatsApp(groupBalancesMessage({
+                            groupName,
+                            lines: pairTransfers.map((t) => ({
+                                fromName: nameOf(peopleMap, t.from),
+                                toName: nameOf(peopleMap, t.to),
+                                amountLabel: formatCurrency(t.amount),
+                            })),
+                        }))}
+                    >
+                        <MessageCircle size={14} aria-hidden="true" />
+                        Share on WhatsApp
+                    </button>
+                )}
+            </div>
             <ul className="space-y-2">
                 {Array.from(balances.entries())
                     .sort(([, a], [, b]) => b - a)
@@ -79,6 +104,13 @@ const MemberBalances: React.FC<MemberBalancesProps> = ({ transactions, people, c
                                                 toName={nameOf(peopleMap, transfer.to)}
                                                 amountLabel={formatCurrency(transfer.amount)}
                                                 onSettle={onSettlePair ? () => onSettlePair(transfer.from, transfer.to, transfer.amount) : undefined}
+                                                onRemind={transfer.to === currentUserId && transfer.from !== currentUserId
+                                                    ? () => openWhatsApp(reminderMessage({
+                                                        debtorName: nameOf(peopleMap, transfer.from),
+                                                        amountLabel: formatCurrency(transfer.amount),
+                                                        groupName,
+                                                    }))
+                                                    : undefined}
                                             />
                                         ))}
                                     </ul>
@@ -97,12 +129,14 @@ function PaymentArrow({
     toName,
     amountLabel,
     onSettle,
+    onRemind,
 }: {
     transfer: SimplifiedTransfer;
     fromName: string;
     toName: string;
     amountLabel: string;
     onSettle?: () => void;
+    onRemind?: () => void;
 }) {
     return (
         <li className="flex items-center gap-2 rounded-xl border border-border bg-muted/50 px-2.5 py-2 min-w-0">
@@ -116,6 +150,17 @@ function PaymentArrow({
                 </div>
                 <div className="mt-0.5 text-xs font-semibold text-foreground">{amountLabel}</div>
             </div>
+            {onRemind && (
+                <button
+                    type="button"
+                    aria-label={`Remind ${fromName} on WhatsApp`}
+                    className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-foreground hover:bg-muted"
+                    onClick={onRemind}
+                >
+                    <MessageCircle size={14} aria-hidden="true" />
+                    Remind
+                </button>
+            )}
             {onSettle && (
                 <button type="button" className="shrink-0 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold" onClick={onSettle}>
                     Settle

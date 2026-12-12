@@ -253,6 +253,7 @@ const GroupView: React.FC<GroupViewProps> = ({
               currency={group.currency}
               currentUserId={currentUserId}
               onSettlePair={onSettlePair}
+              groupName={group.name}
             />
           </div>
         </div>
