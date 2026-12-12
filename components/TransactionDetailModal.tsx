@@ -1,8 +1,14 @@
-import React, { useMemo } from 'react';
-import { Transaction, Person, Group, PaymentSource } from '../types';
+import React from 'react';
+import { Transaction, Person, PaymentSource } from '../types';
 import { calculateShares } from '../utils/calculations';
 import Avatar from './Avatar';
-import { TAGS } from '../types';
+
+const SPLIT_LABELS: Record<string, string> = {
+    equal: 'equally',
+    unequal: 'by amount',
+    percentage: 'by percentage',
+    shares: 'by shares',
+};
 
 interface TransactionDetailModalProps {
     transaction: Transaction;
@@ -23,8 +29,20 @@ const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
 }) => {
     if (!transaction) return null;
 
+    const isSettlement = transaction.type === 'settlement';
+    const unknownPerson = { id: '', name: 'Unknown', avatarUrl: null };
+    const findMember = (id?: string) => groupMembers.find(p => p.id === id);
+
     // Find the payer
-    const payer = groupMembers.find(p => p.id === transaction.paidById);
+    const payer = findMember(transaction.paidById);
+
+    // A settlement has one payer and one receiver: the other participant
+    const receiver = isSettlement
+        ? findMember(transaction.split?.participants?.find(p => p.personId !== transaction.paidById)?.personId)
+        : undefined;
+
+    // Each person's share of an expense, in the order they were added
+    const shares = isSettlement ? new Map<string, number>() : calculateShares(transaction);
 
     // Find payment source
     const paymentSource = paymentSources.find(ps => ps.id === transaction.paymentSourceId);
@@ -43,16 +61,17 @@ const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
     };
 
     return (
-        <div className="fixed inset-0 bg-overlay/50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-overlay/60 flex items-center justify-center z-50 p-4">
             <div className="bg-card rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
                 {/* Header */}
                 <div className="flex items-center justify-between p-6 border-b border-border">
                     <div>
-                        <h1 className="text-xl font-semibold text-foreground">Transaction Details</h1>
+                        <h1 className="text-xl font-semibold text-foreground">{isSettlement ? 'Settlement' : 'Expense details'}</h1>
                         <p className="text-sm text-muted-foreground">{formatDate(transaction.date)}</p>
                     </div>
                     <button
                         onClick={onClose}
+                        aria-label="Close"
                         className="text-muted-foreground hover:text-foreground text-2xl"
                     >
                         ×
@@ -60,103 +79,106 @@ const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
                 </div>
 
                 {/* Content */}
-                <div className="p-6 space-y-6">
-                    {/* Basic Info */}
-                    <div className="bg-muted/50 rounded-lg p-4">
-                        <h2 className="text-lg font-medium text-foreground mb-4">Transaction Information</h2>
-                        <div className="space-y-3">
-                            <div>
-                                <label className="text-sm text-muted-foreground">Description</label>
-                                <p className="text-foreground font-medium">{transaction.description}</p>
+                <div className="p-6 space-y-4">
+                    {isSettlement ? (
+                        <div className="rounded-lg border border-border p-4 space-y-4">
+                            <p className="text-3xl font-bold text-success tabular-nums">
+                                {formatAmount(transaction.amount)}
+                            </p>
+                            <div className="flex items-center gap-3">
+                                <Avatar person={payer || unknownPerson} size="md" />
+                                <div className="min-w-0">
+                                    <p className="text-xs text-muted-foreground">From</p>
+                                    <p className="text-foreground font-medium break-words">{payer?.name || 'Unknown'}</p>
+                                </div>
                             </div>
-                            <div>
-                                <label className="text-sm text-muted-foreground">Amount</label>
-                                <p className="text-2xl font-bold text-success">
+                            <div className="flex items-center gap-3">
+                                <Avatar person={receiver || unknownPerson} size="md" />
+                                <div className="min-w-0">
+                                    <p className="text-xs text-muted-foreground">To</p>
+                                    <p className="text-foreground font-medium break-words">{receiver?.name || 'Unknown'}</p>
+                                </div>
+                            </div>
+                            {transaction.comment && (
+                                <p className="text-sm text-muted-foreground italic">{transaction.comment}</p>
+                            )}
+                        </div>
+                    ) : (
+                        <>
+                            {/* Basic Info */}
+                            <div className="rounded-lg border border-border p-4 space-y-3">
+                                <p className="text-foreground font-medium break-words">{transaction.description}</p>
+                                <p className="text-3xl font-bold text-foreground tabular-nums">
                                     {formatAmount(transaction.amount)}
                                 </p>
+                                <div className="flex flex-wrap items-center gap-2 text-xs">
+                                    <span className="px-2 py-1 rounded-full bg-muted text-muted-foreground">{transaction.tag}</span>
+                                    {transaction.type !== 'expense' && (
+                                        <span className="px-2 py-1 rounded-full bg-warning/20 text-warning">{transaction.type}</span>
+                                    )}
+                                </div>
+                                {transaction.comment && (
+                                    <p className="text-sm text-muted-foreground italic">{transaction.comment}</p>
+                                )}
                             </div>
-                            <div>
-                                <label className="text-sm text-muted-foreground">Category</label>
-                                <p className="text-foreground">{transaction.tag}</p>
-                            </div>
-                            <div>
-                                <label className="text-sm text-muted-foreground">Type</label>
-                                <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${transaction.type === 'expense' ? 'bg-destructive/20 text-destructive' :
-                                        transaction.type === 'settlement' ? 'bg-success/20 text-success' :
-                                            'bg-warning/20 text-warning'
-                                    }`}>
-                                    {transaction.type}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
 
-                    {/* Payer Info */}
-                    <div className="bg-muted/50 rounded-lg p-4">
-                        <h3 className="text-lg font-medium text-foreground mb-3">Paid By</h3>
-
-                        {transaction.payers && transaction.payers.length > 0 ? (
-                            <div className="space-y-3">
-                                {transaction.payers.map((p, idx) => {
-                                    const person = groupMembers.find(m => m.id === p.personId);
-                                    return (
-                                        <div key={p.personId} className="flex items-center gap-3">
-                                            <Avatar person={person || { id: '', name: 'Unknown', avatarUrl: null }} size="sm" />
-                                            <div>
-                                                <p className="text-foreground font-medium">{person?.name || 'Unknown'}</p>
-                                                <p className="text-sm text-muted-foreground">
-                                                    Paid {formatAmount(p.amount)}
-                                                </p>
+                            {/* Payer Info */}
+                            <div className="rounded-lg border border-border p-4">
+                                <h3 className="text-sm font-medium text-muted-foreground mb-3">Paid by</h3>
+                                <div className="space-y-3">
+                                    {(transaction.payers && transaction.payers.length > 0
+                                        ? transaction.payers
+                                        : [{ personId: transaction.paidById, amount: transaction.amount }]
+                                    ).map(p => {
+                                        const person = findMember(p.personId);
+                                        return (
+                                            <div key={p.personId} className="flex items-center gap-3">
+                                                <Avatar person={person || unknownPerson} size="sm" />
+                                                <p className="flex-1 min-w-0 text-foreground font-medium break-words">{person?.name || 'Unknown'}</p>
+                                                <p className="text-sm text-foreground tabular-nums">{formatAmount(p.amount)}</p>
                                             </div>
-                                        </div>
-                                    );
-                                })}
-                                <div className="border-t border-border pt-2 mt-2">
-                                    <p className="text-sm text-muted-foreground">Total: {formatAmount(transaction.amount)}</p>
+                                        );
+                                    })}
                                 </div>
                             </div>
-                        ) : (
-                            <div className="flex items-center gap-3">
-                                <Avatar person={payer || { id: '', name: 'Unknown', avatarUrl: null }} size="md" />
-                                <div>
-                                    <p className="text-foreground font-medium">{payer?.name || 'Unknown'}</p>
-                                    <p className="text-sm text-muted-foreground">
-                                        Paid {formatAmount(transaction.amount)}
-                                    </p>
+
+                            {/* Split Details */}
+                            {shares.size > 0 && (
+                                <div className="rounded-lg border border-border p-4">
+                                    <h3 className="text-sm font-medium text-muted-foreground mb-3">
+                                        Split {SPLIT_LABELS[transaction.split.mode] ?? ''} between {shares.size}
+                                    </h3>
+                                    <div className="space-y-2">
+                                        {[...shares.entries()].map(([personId, share]) => {
+                                            const person = findMember(personId);
+                                            return (
+                                                <div key={personId} className="flex items-center gap-3">
+                                                    <Avatar person={person || unknownPerson} size="xs" />
+                                                    <p className="flex-1 min-w-0 text-sm text-foreground break-words">{person?.name || 'Unknown'}</p>
+                                                    <p className="text-sm text-muted-foreground tabular-nums">{formatAmount(share)}</p>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
                                 </div>
-                            </div>
-                        )}
-                    </div>
+                            )}
+                        </>
+                    )}
 
                     {/* Payment Source */}
                     {paymentSource && (
-                        <div className="bg-muted/50 rounded-lg p-4">
-                            <h3 className="text-lg font-medium text-foreground mb-3">Payment Method</h3>
-                            <div className="flex items-center gap-3">
-                                <div className="p-2 rounded-lg bg-primary/20">
-                                    <span className="text-sm">💳</span>
-                                </div>
-                                <div>
-                                    <p className="text-foreground font-medium">{paymentSource.name}</p>
-                                    <p className="text-sm text-muted-foreground">{paymentSource.type}</p>
-                                </div>
+                        <div className="rounded-lg border border-border p-4 flex items-center gap-3">
+                            <span className="text-sm" aria-hidden>💳</span>
+                            <div>
+                                <p className="text-foreground font-medium">{paymentSource.name}</p>
+                                <p className="text-sm text-muted-foreground">{paymentSource.type}</p>
                             </div>
                         </div>
                     )}
-
-                    {/* Split Details */}
-                    <div className="bg-muted/50 rounded-lg p-4">
-                        <h3 className="text-lg font-medium text-foreground mb-3">Split Details</h3>
-                        <p className="text-muted-foreground">Split method: {transaction.split.mode}</p>
-                        <p className="text-muted-foreground">Participants: {transaction.split.participants.length}</p>
-                    </div>
                 </div>
 
                 {/* Footer */}
-                <div className="flex items-center justify-between p-6 border-t border-border bg-card/50">
-                    <div className="text-sm text-muted-foreground">
-                        ID: {transaction.id.slice(0, 8)}...
-                    </div>
+                <div className="flex items-center justify-end p-6 border-t border-border">
                     <div className="flex items-center gap-3">
                         {onDelete && (
                             <button

@@ -3,14 +3,6 @@ import { Transaction, Person, Currency } from '../types';
 import { EditIcon, DeleteIcon } from './icons/Icons';
 import { ButtonGroup, ButtonGroupItem } from './ui/button-group';
 
-// Simple eye icon for view details
-const EyeIcon = () => (
-    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-    </svg>
-);
-
 interface TransactionItemProps {
     transaction: Transaction;
     peopleMap: Map<string, Person>;
@@ -51,42 +43,48 @@ const TransactionItem: React.FC<TransactionItemProps> = ({ transaction, peopleMa
         : null;
     const receiver = receiverId ? peopleMap.get(receiverId) : null;
 
+    const openDetails = onViewDetails ? () => onViewDetails(transaction) : undefined;
+
     return (
-        <div className="group relative bg-card/40 hover:bg-card/80 rounded-xl border border-border p-2.5 transition-all duration-200">
+        <div
+            role={openDetails ? 'button' : undefined}
+            tabIndex={openDetails ? 0 : undefined}
+            aria-label={openDetails ? `Open ${isSettlement ? 'settlement' : displayDescription}` : undefined}
+            onClick={openDetails}
+            onKeyDown={openDetails ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetails(); }
+            } : undefined}
+            className={`group relative bg-card rounded-xl border border-border p-3 transition-colors duration-200 ${openDetails ? 'cursor-pointer hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring' : ''}`}
+        >
             {/*
-              Three fixed columns: date | middle (truncates) | amount (never shrinks).
-              Long settlement names must not wrap under the amount.
+              Three columns: date | middle (wraps to two lines) | amount.
+              On phones the whole row opens the details, where Edit and Delete live,
+              so names get the full width. Larger screens also show the action buttons.
             */}
             <div className="flex items-center gap-3 min-w-0">
 
                 {/* 1. Date Column */}
-                <div className="flex flex-col items-center justify-center w-12 h-12 bg-muted/50 rounded-lg border border-border shrink-0">
-                    <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider leading-none mb-0.5">{month}</span>
-                    <span className="text-lg font-bold text-foreground leading-none">{day}</span>
+                <div className="flex flex-col items-center justify-center w-11 h-11 bg-muted rounded-lg shrink-0">
+                    <span className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider leading-none mb-0.5">{month}</span>
+                    <span className="text-base font-bold text-foreground leading-none">{day}</span>
                 </div>
 
-                {/* 2. Main Content — min-w-0 so truncate works inside flex */}
+                {/* 2. Main Content — min-w-0 so long names wrap instead of overflowing */}
                 <div className="flex-1 min-w-0 space-y-0.5">
                     {isSettlement && receiver ? (
-                        <div className="min-w-0" title={`${paidBy?.name ?? '?'} → ${receiver.name}`}>
-                            <div className="text-[10px] uppercase font-bold tracking-wider text-success/80 leading-none mb-1">
+                        <>
+                            <div className="text-[10px] uppercase font-semibold tracking-wider text-success leading-none mb-1">
                                 Settlement
                             </div>
-                            <div className="flex items-center gap-1.5 min-w-0 text-sm font-bold">
-                                <span className="min-w-0 truncate text-success drop-shadow-[0_0_8px_hsl(var(--success)/0.6)] capitalize">
-                                    {paidBy?.name}
-                                </span>
-                                <span className="shrink-0 text-success" aria-hidden>
-                                    →
-                                </span>
-                                <span className="min-w-0 truncate text-foreground capitalize">
-                                    {receiver.name}
-                                </span>
-                            </div>
-                        </div>
+                            <p className="text-sm font-medium text-foreground leading-snug line-clamp-2 break-words">
+                                <span className="capitalize">{paidBy?.name ?? 'Someone'}</span>
+                                <span className="text-muted-foreground font-normal"> paid </span>
+                                <span className="capitalize">{receiver.name}</span>
+                            </p>
+                        </>
                     ) : (
                         <>
-                            <h3 className="text-sm font-semibold text-foreground truncate capitalize">
+                            <h3 className="text-sm font-semibold text-foreground leading-snug line-clamp-2 break-words capitalize">
                                 {displayDescription}
                             </h3>
                             <div className="text-xs text-muted-foreground leading-snug truncate">
@@ -95,13 +93,13 @@ const TransactionItem: React.FC<TransactionItemProps> = ({ transaction, peopleMa
                                         {transaction.payers.map((p, i) => (
                                             <span key={p.personId}>
                                                 {i > 0 && ', '}
-                                                <span className="text-muted-foreground font-medium capitalize">{peopleMap.get(p.personId)?.name}</span> paid {formatCurrency(p.amount)}
+                                                <span className="font-medium capitalize">{peopleMap.get(p.personId)?.name}</span> paid {formatCurrency(p.amount)}
                                             </span>
                                         ))}
                                     </span>
                                 ) : (
                                     <span>
-                                        Paid by <span className="text-muted-foreground font-medium capitalize">{paidBy?.name}</span>
+                                        Paid by <span className="font-medium capitalize">{paidBy?.name}</span>
                                     </span>
                                 )}
                             </div>
@@ -110,44 +108,35 @@ const TransactionItem: React.FC<TransactionItemProps> = ({ transaction, peopleMa
 
                     {/* Comment */}
                     {transaction.comment && (
-                        <p className="text-[10px] text-muted-foreground italic truncate before:content-['❝'] before:mr-0.5">
+                        <p className="text-[11px] text-muted-foreground italic truncate before:content-['❝'] before:mr-0.5">
                             {transaction.comment}
                         </p>
                     )}
                 </div>
 
-                {/* 3. Amount & Actions — fixed width side, never pushed down */}
+                {/* 3. Amount & Actions — never shrinks */}
                 <div className="flex flex-col items-end gap-1 shrink-0 self-center pl-1">
-                    <span className={`text-base font-bold tabular-nums whitespace-nowrap ${isSettlement ? 'text-success drop-shadow-[0_0_8px_hsl(var(--success)/0.4)]' : 'text-foreground'}`}>
+                    <span className={`text-sm font-semibold tabular-nums whitespace-nowrap ${isSettlement ? 'text-success' : 'text-foreground'}`}>
                         {formatCurrency(transaction.amount)}
                     </span>
                     {transaction.pendingSync && (
                         <span className="text-[10px] text-muted-foreground">Waiting to sync</span>
                     )}
 
-                    <ButtonGroup className="opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity">
-                        {onViewDetails && (
-                            <ButtonGroupItem
-                                ariaLabel="View expense"
-                                className="h-10 w-10 px-0 text-muted-foreground"
-                                onClick={(e) => { e.stopPropagation(); onViewDetails(transaction); }}
-                            >
-                                <EyeIcon />
-                            </ButtonGroupItem>
-                        )}
+                    <ButtonGroup className="hidden sm:inline-flex opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
                         <ButtonGroupItem
                             ariaLabel="Edit expense"
-                            className="h-10 w-10 px-0 text-muted-foreground"
+                            className="h-8 w-8 px-0 text-muted-foreground"
                             onClick={(e) => { e.stopPropagation(); onEdit(transaction); }}
                         >
-                            <EditIcon width="20" height="20" />
+                            <EditIcon width="16" height="16" />
                         </ButtonGroupItem>
                         <ButtonGroupItem
                             ariaLabel="Delete expense"
-                            className="h-10 w-10 px-0 text-muted-foreground"
+                            className="h-8 w-8 px-0 text-muted-foreground"
                             onClick={(e) => { e.stopPropagation(); onDelete(transaction.id); }}
                         >
-                            <DeleteIcon width="20" height="20" />
+                            <DeleteIcon width="16" height="16" />
                         </ButtonGroupItem>
                     </ButtonGroup>
                 </div>
