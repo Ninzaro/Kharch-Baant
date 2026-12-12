@@ -17,6 +17,8 @@ interface TransactionDetailModalProps {
     paymentSources: PaymentSource[];
     onClose: () => void;
     onEdit?: (transaction: Transaction) => void;
+    /** Start a new expense prefilled from this one. */
+    onDuplicate?: (transaction: Transaction) => void;
     onDelete?: (transaction: Transaction) => void;
 }
 
@@ -26,6 +28,7 @@ const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
     paymentSources,
     onClose,
     onEdit,
+    onDuplicate,
     onDelete
 }) => {
     if (!transaction) return null;
@@ -189,6 +192,14 @@ const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
                                 className="px-4 py-2 text-destructive hover:bg-destructive/20 rounded-lg transition-colors"
                             >
                                 Delete
+                            </button>
+                        )}
+                        {onDuplicate && transaction.type !== 'settlement' && (
+                            <button
+                                onClick={() => onDuplicate(transaction)}
+                                className="px-4 py-2 text-foreground hover:bg-muted rounded-lg transition-colors"
+                            >
+                                Add again
                             </button>
                         )}
                         {onEdit && (

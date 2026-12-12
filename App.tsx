@@ -157,6 +157,11 @@ const App: React.FC = () => {
     const [isSettleUpOpen, setIsSettleUpOpen] = useState(false);
     const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
     const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
+    // An expense to copy into a new one ("Add again").
+    const [duplicateFrom, setDuplicateFrom] = useState<Transaction | null>(null);
+    useEffect(() => {
+        if (!isTransactionModalOpen) setDuplicateFrom(null);
+    }, [isTransactionModalOpen]);
     const [editingGroup, setEditingGroup] = useState<Group | null>(null);
     const [isProcessingGroupAction, setIsProcessingGroupAction] = useState(false);
     const [isTransactionDetailOpen, setIsTransactionDetailOpen] = useState(false);
@@ -391,6 +396,7 @@ const App: React.FC = () => {
 
     const handleAddTransactionClick = () => {
         setEditingTransaction(null);
+        setDuplicateFrom(null);
         setIsTransactionModalOpen(true);
     };
 
@@ -451,6 +457,7 @@ const App: React.FC = () => {
             }
             setIsTransactionModalOpen(false);
             setEditingTransaction(null);
+            setDuplicateFrom(null);
         } catch (error) {
             if (isQueuedNetworkError(error)) {
                 if (editingTransaction) {
@@ -815,9 +822,10 @@ const App: React.FC = () => {
                 <Suspense fallback={<ModalShell />}>
                     <TransactionFormModal
                         isOpen={isTransactionModalOpen}
-                        onClose={() => { setIsTransactionModalOpen(false); setEditingTransaction(null); }}
+                        onClose={() => { setIsTransactionModalOpen(false); setEditingTransaction(null); setDuplicateFrom(null); }}
                         onSave={handleSaveTransaction}
                         transaction={editingTransaction}
+                        template={duplicateFrom}
                         people={groupMembers}
                         currentUserId={currentUserId}
                         paymentSources={paymentSources}
@@ -1017,6 +1025,13 @@ const App: React.FC = () => {
                         paymentSources={paymentSources}
                         onEdit={(transaction) => {
                             setEditingTransaction(transaction);
+                            setIsTransactionModalOpen(true);
+                            setIsTransactionDetailOpen(false);
+                            setSelectedTransactionForDetail(null);
+                        }}
+                        onDuplicate={(transaction) => {
+                            setEditingTransaction(null);
+                            setDuplicateFrom(transaction);
                             setIsTransactionModalOpen(true);
                             setIsTransactionDetailOpen(false);
                             setSelectedTransactionForDetail(null);
