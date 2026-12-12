@@ -28,6 +28,8 @@ interface TransactionFormModalProps {
     lastAddedPaymentSourceId?: string;
     enableCuteIcons: boolean;
     currency: string;
+    /** Prefill a new expense from this one ("Add again"). Ignored when editing. */
+    template?: Transaction | null;
 }
 
 function currencyMark(code: string): string {
@@ -93,7 +95,7 @@ const TimelineNode: React.FC<TimelineNodeProps> = ({ state, isLast, onClick }) =
 // --- Main Component ---
 
 const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
-    isOpen, onClose, onSave, transaction, people, currentUserId, paymentSources, onAddNewPaymentSource, lastAddedPaymentSourceId, enableCuteIcons, currency
+    isOpen, onClose, onSave, transaction, people, currentUserId, paymentSources, onAddNewPaymentSource, lastAddedPaymentSourceId, enableCuteIcons, currency, template = null
 }) => {
     const moneyMark = currencyMark(currency);
     // --- State ---
@@ -165,25 +167,27 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
 
     useEffect(() => {
         if (isOpen) {
-            if (transaction) {
-                // Edit Mode
-                setDescription(transaction.description);
-                setAmount(transaction.amount);
-                setPaidById(transaction.paidById);
-                setDate(transaction.date);
-                setTag(transaction.tag);
+            // Editing, or adding a copy of an earlier expense ("Add again").
+            const source = transaction ?? template;
+            if (source) {
+                setDescription(source.description);
+                setAmount(source.amount);
+                setPaidById(source.paidById);
+                // A copy is a new expense, so it starts on today's date.
+                setDate(transaction ? source.date : new Date().toISOString().split('T')[0]);
+                setTag(source.tag);
                 setTagManuallySet(true); // preserve existing category; do not auto-overwrite on edit
-                setPaymentSourceId(transaction.paymentSourceId);
-                setComment(transaction.comment || '');
-                setSplitMode(transaction.split.mode);
-                setSplitParticipants(transaction.split.participants.map(p => p.personId));
-                setCustomSplitValues(new Map(transaction.split.participants.map(p => [p.personId, p.value])));
+                setPaymentSourceId(source.paymentSourceId);
+                setComment(source.comment || '');
+                setSplitMode(source.split.mode);
+                setSplitParticipants(source.split.participants.map(p => p.personId));
+                setCustomSplitValues(new Map(source.split.participants.map(p => [p.personId, p.value])));
 
                 // Handle Payers
-                if (transaction.payers && transaction.payers.length > 0) {
+                if (source.payers && source.payers.length > 0) {
                     setPayerMode('multiple');
                     const pValues = new Map();
-                    transaction.payers.forEach(p => pValues.set(p.personId, p.amount));
+                    source.payers.forEach(p => pValues.set(p.personId, p.amount));
                     setCustomPayerValues(pValues);
                 } else {
                     setPayerMode('single');
@@ -198,7 +202,7 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
                 setTimeout(() => amountRef.current?.focus(), 100);
             }
         }
-    }, [isOpen, transaction]);
+    }, [isOpen, transaction, template]);
 
     useEffect(() => {
         if (!lastAddedPaymentSourceId) return;
