@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import * as Sentry from '@sentry/react';
 import toast, { Toaster } from 'react-hot-toast';
-import { Group, Transaction, Person, PaymentSource } from './types';
+import { Group, Transaction, Person, PaymentSource, RecurringFrequency } from './types';
+import { frequencyPhrase } from './utils/recurring';
 import * as api from './services/apiService';
 import { calculateGroupBalances } from './utils/calculations';
 import GroupList from './components/GroupList';
@@ -242,6 +243,28 @@ const App: React.FC = () => {
         return false;
     });
 
+    // Add repeating expenses that have come due, once per group per session.
+    const postedRecurringGroups = useRef(new Set<string>());
+    useEffect(() => {
+        if (!currentUserId) return;
+        const due = groups.filter(g => !g.isArchived && !postedRecurringGroups.current.has(g.id));
+        if (due.length === 0) return;
+        due.forEach(g => postedRecurringGroups.current.add(g.id));
+        void Promise.all(due.map(g =>
+            api.postDueRecurringExpenses(g.id)
+                .then(added => ({ groupId: g.id, added }))
+                .catch((error) => {
+                    console.warn('Could not add repeating expenses', error);
+                    return { groupId: g.id, added: 0 };
+                })
+        )).then(results => {
+            const changed = results.filter(r => r.added > 0);
+            if (changed.length === 0) return;
+            void qc.invalidateQueries({ queryKey: qk.transactions(currentUserId) });
+            changed.forEach(r => void qc.invalidateQueries({ queryKey: qk.recurringExpenses(r.groupId) }));
+        });
+    }, [groups, currentUserId, qc]);
+
     // Ensure selected group remains valid across reloads/user switches
     useEffect(() => {
         // If user logs out, clear selection
@@ -440,6 +463,7 @@ const App: React.FC = () => {
     const handleSaveTransaction = async (
         transactionData: Omit<Transaction, 'id' | 'groupId'>,
         clientTransactionId?: string,
+        repeat?: RecurringFrequency,
     ) => {
         if (!selectedGroupId && !editingTransaction) return;
         try {
@@ -454,6 +478,17 @@ const App: React.FC = () => {
                 qc.setQueryData<Transaction[]>(qk.transactions(currentUserId), (prev = []) =>
                     prev.some(t => t.id === created.id) ? prev : [created, ...prev]
                 );
+                if (repeat) {
+                    try {
+                        await api.startRecurringExpense(created.id, repeat);
+                        toast.success(`Saved. It will be added again ${frequencyPhrase(repeat)}.`);
+                    } catch (repeatError) {
+                        console.error('Failed to set expense to repeat', repeatError);
+                        toast.error('Saved the expense, but could not set it to repeat.');
+                    }
+                    void qc.invalidateQueries({ queryKey: qk.transactions(currentUserId) });
+                    void qc.invalidateQueries({ queryKey: qk.recurringExpenses(selectedGroupId) });
+                }
             }
             setIsTransactionModalOpen(false);
             setEditingTransaction(null);
@@ -479,6 +514,9 @@ const App: React.FC = () => {
                 }
                 qc.setQueryData<Transaction[]>(qk.transactions(currentUserId), (prev = []) => overlayPendingTransactions(prev));
                 toast.success(offlineSavedMessage());
+                if (repeat && !editingTransaction) {
+                    toast.error('Repeat needs a connection, so this one was saved without it.');
+                }
                 setIsTransactionModalOpen(false);
                 setEditingTransaction(null);
                 return;

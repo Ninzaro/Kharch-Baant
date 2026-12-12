@@ -180,6 +180,10 @@ const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
                         </div>
                     )}
 
+                    {transaction.recurringId && (
+                        <p className="text-sm text-muted-foreground">This expense repeats. You can stop it from the group page.</p>
+                    )}
+
                     <TransactionHistory transaction={transaction} groupMembers={groupMembers} formatAmount={formatAmount} />
                 </div>
 
