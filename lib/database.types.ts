@@ -390,6 +390,36 @@ export type Database = {
         }
         Relationships: []
       }
+      transaction_history: {
+        Row: {
+          changed_at: string
+          changed_by: string | null
+          group_id: string
+          id: string
+          new_values: Json
+          old_values: Json
+          transaction_id: string
+        }
+        Insert: {
+          changed_at?: string
+          changed_by?: string | null
+          group_id: string
+          id?: string
+          new_values: Json
+          old_values: Json
+          transaction_id: string
+        }
+        Update: {
+          changed_at?: string
+          changed_by?: string | null
+          group_id?: string
+          id?: string
+          new_values?: Json
+          old_values?: Json
+          transaction_id?: string
+        }
+        Relationships: []
+      }
       transactions: {
         Row: {
           amount: number

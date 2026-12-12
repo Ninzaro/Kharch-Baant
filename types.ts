@@ -295,6 +295,19 @@ export type Transaction = {
     pendingSync?: boolean;
 };
 
+/** One logged edit of a transaction: the fields that changed, before and after. */
+export type TransactionChange = {
+    id: string;
+    transactionId: string;
+    /** people.id of whoever made the edit, when known. */
+    changedBy?: string;
+    changedAt: string;
+    /** Database column name → value before the edit. */
+    oldValues: Record<string, unknown>;
+    /** Database column name → value after the edit. */
+    newValues: Record<string, unknown>;
+};
+
 export type Filter = {
     tag: string; // 'all' or a Tag
     dateRange?: {

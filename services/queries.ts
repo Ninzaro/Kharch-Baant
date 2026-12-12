@@ -11,6 +11,7 @@ export const qk = {
   paymentSources: (personId?: string) => ['paymentSources', personId] as const,
   people: (personId?: string) => ['people', personId] as const,
   seatClaims: (groupId?: string) => ['seatClaims', groupId] as const,
+  transactionHistory: (transactionId?: string) => ['transactionHistory', transactionId] as const,
 }
 
 // Pending "that's me" requests (group owner only)
@@ -20,6 +21,15 @@ export const useSeatClaimsQuery = (groupId?: string, enabled = true) =>
     queryFn: () => api.listGroupSeatClaims(groupId as string),
     enabled: !!groupId && enabled,
     refetchInterval: 60_000,
+  })
+
+// Edits made to one transaction (shown in its details)
+export const useTransactionHistoryQuery = (transactionId?: string, updatedAt?: string) =>
+  useQuery({
+    queryKey: [...qk.transactionHistory(transactionId), updatedAt],
+    queryFn: () => api.getTransactionHistory(transactionId as string),
+    enabled: !!transactionId,
+    retry: false,
   })
 
 // Groups

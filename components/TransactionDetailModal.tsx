@@ -2,6 +2,7 @@ import React from 'react';
 import { Transaction, Person, PaymentSource } from '../types';
 import { calculateShares } from '../utils/calculations';
 import Avatar from './Avatar';
+import TransactionHistory from './TransactionHistory';
 
 const SPLIT_LABELS: Record<string, string> = {
     equal: 'equally',
@@ -175,6 +176,8 @@ const TransactionDetailModal: React.FC<TransactionDetailModalProps> = ({
                             </div>
                         </div>
                     )}
+
+                    <TransactionHistory transaction={transaction} groupMembers={groupMembers} formatAmount={formatAmount} />
                 </div>
 
                 {/* Footer */}
