@@ -1,80 +1,73 @@
-import { Tag } from '../types';
+import { Tag, TAGS } from '../types';
 import { matchKeyword } from './tagKeywords';
 import { suggestTagForDescription } from './geminiService';
-import { supabase } from '../lib/supabase';
 
-/** Module-level session cache: survives for the lifetime of the browser tab. */
+/**
+ * Answers already worked out on this device, so the same description is
+ * only sent to the AI once. Kept on the device: descriptions are user data,
+ * and a shared table could be filled with wrong answers by any signed-in user.
+ */
+const STORAGE_KEY = 'kb.tagCache.v1';
+const MAX_ENTRIES = 500;
 const sessionCache = new Map<string, Tag>();
+let loaded = false;
 
 const normalize = (description: string): string =>
-  description.toLowerCase().trim();
+  description.toLowerCase().trim().replace(/\s+/g, ' ');
 
-// ─── Supabase helpers ────────────────────────────────────────────────────────
-
-async function lookupCache(key: string): Promise<Tag | null> {
+function loadStored(): void {
+  if (loaded) return;
+  loaded = true;
   try {
-    const { data, error } = await supabase
-      .from('ai_item_cache')
-      .select('category')
-      .eq('normalized_name', key)
-      .maybeSingle();
-
-    if (error || !data) return null;
-    return data.category as Tag;
+    const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const entries = JSON.parse(raw) as [string, string][];
+    for (const [key, tag] of entries) {
+      if ((TAGS as readonly string[]).includes(tag)) sessionCache.set(key, tag as Tag);
+    }
   } catch {
-    return null;
+    // ignore a broken entry; it is only a speed-up
   }
 }
 
-/** Fire-and-forget — never blocks the response. */
-function writeCache(key: string, tag: Tag): void {
-  supabase
-    .from('ai_item_cache')
-    .insert({ normalized_name: key, category: tag, source: 'gemini' })
-    .then(({ error }) => {
-      if (error && error.code !== '23505') {
-        // 23505 = unique_violation (another tab already wrote it — harmless)
-        console.warn('[tagClassifier] cache write failed:', error.message);
-      }
-    });
+function remember(key: string, tag: Tag): void {
+  sessionCache.delete(key);
+  sessionCache.set(key, tag);
+  while (sessionCache.size > MAX_ENTRIES) {
+    const oldest = sessionCache.keys().next().value as string;
+    sessionCache.delete(oldest);
+  }
+  try {
+    globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify([...sessionCache.entries()]));
+  } catch {
+    // storage full or blocked; the in-memory copy still works
+  }
 }
 
-// ─── Public API ──────────────────────────────────────────────────────────────
-
 /**
- * Classifies an expense description into a Tag using four layers in order:
- *   1. Keyword rules  (sync, free)
- *   2. Session cache  (sync, free)
- *   3. Supabase cache (async, cheap read)
- *   4. Gemini API     (async, costs money — only reached for novel inputs)
+ * Classifies an expense description into a Tag:
+ *   1. Keyword rules (free, instant)
+ *   2. Answers saved on this device
+ *   3. The suggest-tag server function (small Gemini model; key stays on the server)
  */
 export const classifyDescription = async (description: string): Promise<Tag | ''> => {
   const key = normalize(description);
   if (key.length <= 3) return '';
 
-  // Layer 1: keyword match
   const keyword = matchKeyword(key);
-  if (keyword) {
-    sessionCache.set(key, keyword);
-    return keyword;
-  }
+  if (keyword) return keyword;
 
-  // Layer 2: session cache
-  const session = sessionCache.get(key);
-  if (session) return session;
+  loadStored();
+  const saved = sessionCache.get(key);
+  if (saved) return saved;
 
-  // Layer 3: Supabase cache
-  const cached = await lookupCache(key);
-  if (cached) {
-    sessionCache.set(key, cached);
-    return cached;
-  }
-
-  // Layer 4: Gemini
   const tag = await suggestTagForDescription(description);
-  if (tag) {
-    sessionCache.set(key, tag);
-    writeCache(key, tag);
-  }
+  if (tag) remember(key, tag);
   return tag;
+};
+
+/** For tests: forget everything saved on this device. */
+export const __resetTagCache = (): void => {
+  sessionCache.clear();
+  loaded = false;
 };

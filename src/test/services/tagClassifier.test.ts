@@ -58,6 +58,7 @@ vi.mock('../../../services/geminiService', () => ({
 describe('classifyDescription', () => {
   beforeEach(async () => {
     vi.resetModules();
+    localStorage.clear();
   });
 
   it('returns empty string for short descriptions (≤3 chars)', async () => {
@@ -96,5 +97,28 @@ describe('classifyDescription', () => {
   it('returns empty string for descriptions that are 3 chars or fewer after normalizing', async () => {
     const { classifyDescription } = await import('../../../services/tagClassifier');
     expect(await classifyDescription('   ok  ')).toBe('');
+  });
+
+  it('asks the AI once per description and remembers the answer on this device', async () => {
+    const { classifyDescription } = await import('../../../services/tagClassifier');
+    const { suggestTagForDescription } = await import('../../../services/geminiService');
+    vi.mocked(suggestTagForDescription).mockClear();
+
+    expect(await classifyDescription('Hibiscus  Special Mocktail')).toBe('Food');
+    expect(await classifyDescription('hibiscus special mocktail')).toBe('Food');
+    expect(suggestTagForDescription).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('kb.tagCache.v1')).toContain('hibiscus special mocktail');
+  });
+
+  it('uses answers saved on this device after a reload', async () => {
+    localStorage.setItem('kb.tagCache.v1', JSON.stringify([['velvet lounge cover', 'Entertainment'], ['bad entry', 'Nope']]));
+    const { classifyDescription } = await import('../../../services/tagClassifier');
+    const { suggestTagForDescription } = await import('../../../services/geminiService');
+    vi.mocked(suggestTagForDescription).mockClear();
+
+    expect(await classifyDescription('Velvet Lounge Cover')).toBe('Entertainment');
+    expect(suggestTagForDescription).not.toHaveBeenCalled();
+    await classifyDescription('bad entry');
+    expect(suggestTagForDescription).toHaveBeenCalledTimes(1);
   });
 });
