@@ -10,12 +10,15 @@
  */
 import { test, expect } from '@playwright/test';
 
+// The app is branded SplitFool; Kharch Baant is the project's older name.
+const APP_NAME = /SplitFool|Kharch.?Baant/i;
+
 // ─── App shell ──────────────────────────────────────────────────────────────
 
 test.describe('App shell', () => {
-  test('page title contains Kharch Baant', async ({ page }) => {
+  test('page title contains the app name', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle(/Kharch.?Baant/i);
+    await expect(page).toHaveTitle(APP_NAME);
   });
 
   test('unauthenticated root redirects to sign-in or renders sign-in UI', async ({ page }) => {
@@ -42,7 +45,7 @@ test.describe('PWA manifest', () => {
   test('manifest has correct app name', async ({ page }) => {
     const response = await page.request.get('/manifest.webmanifest');
     const manifest = await response.json();
-    expect(manifest.name).toMatch(/Kharch.?Baant/i);
+    expect(manifest.name).toMatch(APP_NAME);
   });
 
   test('manifest declares standalone display mode', async ({ page }) => {
