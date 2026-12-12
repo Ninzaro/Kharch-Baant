@@ -8,6 +8,7 @@ import { Person, Transaction } from '../types';
 vi.mock('../services/tagClassifier', () => ({ classifyDescription: vi.fn(async () => null) }));
 // Edit history fetches from the server and has its own tests.
 vi.mock('./TransactionHistory', () => ({ default: () => null }));
+vi.mock('./ExpenseComments', () => ({ default: () => null }));
 
 const people: Person[] = [
     { id: 'a', name: 'Ninad Sapre', avatarUrl: '' },

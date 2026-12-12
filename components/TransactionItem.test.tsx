@@ -7,6 +7,7 @@ import { Person, Transaction } from '../types';
 
 // Edit history fetches from the server and has its own tests.
 vi.mock('./TransactionHistory', () => ({ default: () => null }));
+vi.mock('./ExpenseComments', () => ({ default: () => null }));
 
 const people: Person[] = [
     { id: 'a', name: 'Saatvik Tiwari', avatarUrl: '' },
