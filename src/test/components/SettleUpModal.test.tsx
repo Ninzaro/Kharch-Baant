@@ -284,4 +284,54 @@ describe('SettleUpModal', () => {
       })
     );
   });
+
+  it('builds a UPI pay link from the UPI ID typed in and remembers it on this device', () => {
+    localStorage.removeItem('kb.upiIds');
+    const props = {
+      open: true,
+      onClose: () => {},
+      groupId: 'g1',
+      members,
+      paymentSources,
+      transactions: [] as Transaction[],
+      currency: 'INR',
+      defaultPayerId: 'p1',
+      defaultReceiverId: 'p2',
+      defaultAmount: 250,
+    };
+    const { unmount } = render(<SettleUpModal {...props} />);
+    // No link until a valid UPI ID is typed
+    expect(screen.queryByRole('link', { name: /by upi/i })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Bob's UPI ID/i), { target: { value: ' Bob@OKSBI ' } });
+    const link = screen.getByRole('link', { name: /pay .*250.* by upi/i });
+    const href = link.getAttribute('href') ?? '';
+    expect(href.startsWith('upi://pay?')).toBe(true);
+    const q = new URLSearchParams(href.slice('upi://pay?'.length));
+    expect(q.get('pa')).toBe('bob@oksbi');
+    expect(q.get('am')).toBe('250.00');
+    link.addEventListener('click', (e) => e.preventDefault()); // jsdom can't open upi://
+    fireEvent.click(link);
+    unmount();
+
+    render(<SettleUpModal {...props} />);
+    expect((screen.getByLabelText(/Bob's UPI ID/i) as HTMLInputElement).value).toBe('bob@oksbi');
+  });
+
+  it('does not offer UPI for other currencies', () => {
+    render(
+      <SettleUpModal
+        open
+        onClose={() => {}}
+        groupId="g1"
+        members={members}
+        paymentSources={paymentSources}
+        transactions={[]}
+        currency="USD"
+        defaultPayerId="p1"
+        defaultReceiverId="p2"
+        defaultAmount={250}
+      />
+    );
+    expect(screen.queryByLabelText(/UPI ID/i)).toBeNull();
+  });
 });
