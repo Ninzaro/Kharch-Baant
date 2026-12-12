@@ -7,6 +7,7 @@ import CalendarModal from './CalendarModal';
 import Avatar from './Avatar';
 import { CalendarIcon, ChevronRightIcon, DeleteIcon, CheckIcon } from './icons/Icons'; // Assuming CheckIcon exists or I'll implement it
 import { isCentExact, toMinorUnits } from '../utils/money';
+import { evaluateAmountExpression, isAmountExpression } from '../utils/amountExpression';
 import { materializeSplit } from '../utils/calculations';
 import { ButtonGroup, ButtonGroupItem } from './ui/button-group';
 import { Spinner } from './ui/spinner';
@@ -99,6 +100,8 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
     // --- State ---
     const [description, setDescription] = useState('');
     const [amount, setAmount] = useState<number | ''>('');
+    // What's typed in the amount box; may be a sum like 450+230.
+    const [amountText, setAmountText] = useState('');
     const [paidById, setPaidById] = useState(currentUserId);
     const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
     const [tag, setTag] = useState<Tag>(TAGS[0]);
@@ -145,6 +148,7 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
     const resetForm = useCallback(() => {
         setDescription('');
         setAmount('');
+        setAmountText('');
         setPaidById(currentUserId);
         setDate(new Date().toISOString().split('T')[0]);
         setTag(TAGS[0]); // UI default only — auto-classify may override until user picks manually
@@ -169,6 +173,7 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
                 // Edit Mode
                 setDescription(transaction.description);
                 setAmount(transaction.amount);
+                setAmountText(String(transaction.amount));
                 setPaidById(transaction.paidById);
                 setDate(transaction.date);
                 setTag(transaction.tag);
@@ -301,10 +306,35 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
         return 'idle';
     };
 
+    const handleAmountTextChange = (raw: string) => {
+        setAmountText(raw);
+        if (raw.trim() === '') {
+            setAmount('');
+            return;
+        }
+        // A plain number keeps its exact value so the 2-decimal check still applies.
+        let n: number | null;
+        if (isAmountExpression(raw)) n = evaluateAmountExpression(raw);
+        else n = /^\d*\.?\d*$/.test(raw.replace(/,/g, '').trim()) ? Number.parseFloat(raw.replace(/,/g, '')) : null;
+        setAmount(n !== null && Number.isFinite(n) && n >= 0 ? n : '');
+    };
+
+    /** Replace a typed sum with its total once the person moves on. */
+    const settleAmountText = () => {
+        if (isAmountExpression(amountText) && amount !== '') setAmountText(String(amount));
+    };
+
+    const appendOperator = (op: string) => {
+        const next = amountText.replace(/[+\-*/×÷−]\s*$/, '') + op;
+        if (/\d/.test(next)) setAmountText(next);
+        amountRef.current?.focus();
+    };
+
     // Auto-advance logic
     const handleAmountSubmit = (e: React.KeyboardEvent) => {
         if (e.key === 'Enter' && Number(amount) > 0 && isCentExact(Number(amount))) {
             e.preventDefault();
+            settleAmountText();
             descRef.current?.focus();
         }
     };
@@ -477,19 +507,11 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
                                 <span className={`absolute left-0 top-1/2 -translate-y-1/2 text-3xl font-light transition-colors ${activeStep === 'amount' ? 'text-primary' : 'text-muted-foreground'}`}>{moneyMark}</span>
                                 <input
                                     ref={amountRef}
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={amount}
-                                    onChange={e => {
-                                        if (e.target.value === '') {
-                                            setAmount('');
-                                            return;
-                                        }
-                                        const n = parseFloat(e.target.value);
-                                        if (!Number.isFinite(n) || n < 0) return;
-                                        setAmount(n);
-                                    }}
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={amountText}
+                                    onChange={e => handleAmountTextChange(e.target.value)}
+                                    onBlur={settleAmountText}
                                     onFocus={() => handleStepFocus('amount')}
                                     onKeyDown={handleAmountSubmit}
                                     className="w-full bg-transparent text-5xl font-bold p-0 pl-10 border-none focus:ring-0 placeholder:text-muted-foreground outline-none text-foreground transition-all"
@@ -498,7 +520,26 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
                                     autoFocus
                                 />
                             </div>
-                            {amount !== '' && !isCentExact(Number(amount)) && (
+                            {isAmountExpression(amountText) && amount !== '' && (
+                                <p className="mt-1 text-sm text-muted-foreground tabular-nums" aria-live="polite">= {moneyMark}{Number(amount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</p>
+                            )}
+                            {activeStep === 'amount' && (
+                                <div className="mt-2 flex gap-2" aria-label="Calculator">
+                                    {[['+', 'Add'], ['−', 'Subtract'], ['×', 'Multiply'], ['÷', 'Divide']].map(([op, label]) => (
+                                        <button
+                                            key={op}
+                                            type="button"
+                                            aria-label={label}
+                                            onMouseDown={e => e.preventDefault()}
+                                            onClick={e => { e.stopPropagation(); appendOperator(op); }}
+                                            className="h-9 w-11 rounded-md border border-border bg-muted text-lg text-foreground hover:bg-muted/70"
+                                        >
+                                            {op}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                            {amount !== '' && !isAmountExpression(amountText) && !isCentExact(Number(amount)) && (
                                 <p className="mt-1 text-xs text-destructive">Use no more than 2 decimal places.</p>
                             )}
                         </div>
