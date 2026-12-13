@@ -5,7 +5,6 @@ import Dashboard from './Dashboard';
 import MemberBalances from './MemberBalances';
 import TransactionList from './TransactionList';
 import FilterBar from './FilterBar';
-import html2canvas from 'html2canvas';
 import ShareModal from './ShareModal';
 import Avatar from './Avatar';
 import DateFilterModal from './DateFilterModal';
@@ -140,6 +139,8 @@ const GroupView: React.FC<GroupViewProps> = ({
   const handleShare = async () => {
     const elementToCapture = summaryRef.current;
     if (elementToCapture) {
+      // Loaded only when sharing so the 200 KB library stays out of startup.
+      const { default: html2canvas } = await import('html2canvas');
       elementToCapture.classList.add('bg-background', 'p-4');
       const canvas = await html2canvas(elementToCapture, {
         backgroundColor: (() => {

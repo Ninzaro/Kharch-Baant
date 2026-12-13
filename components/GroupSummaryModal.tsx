@@ -1,7 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import BaseModal from './BaseModal';
 import { Transaction, Person, Currency, Tag } from '../types';
-import html2canvas from 'html2canvas';
 import GroupStatsPanel from './GroupStatsPanel';
 import MonthlySpending from './MonthlySpending';
 import { groupSpreadsheetCsv, spreadsheetFileName } from '../utils/groupSpreadsheet';
@@ -92,6 +91,8 @@ const GroupSummaryModal: React.FC<GroupSummaryModalProps> = ({ isOpen, onClose, 
         if (!summaryRef.current) return;
         setIsSharing(true);
         try {
+            // Loaded only when sharing so the 200 KB library stays out of startup.
+            const { default: html2canvas } = await import('html2canvas');
             const canvas = await html2canvas(summaryRef.current, {
                 backgroundColor: resolveCssColor('--card', 'hsl(217 33% 14%)'),
                 scale: 2 // High res

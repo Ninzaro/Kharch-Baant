@@ -33,6 +33,11 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     
     
+    <!-- Open connections to sign-in and database early (saves DNS + TLS time on phones) -->
+    <link rel="preconnect" href="https://clerk.motamaati.in" />
+    <link rel="preconnect" href="https://clerk.motamaati.in" crossorigin />
+    <link rel="preconnect" href="%VITE_SUPABASE_URL%" crossorigin />
+
     <!-- html2canvas is bundled via npm (import in components); CDN script removed to avoid tracking blocks -->
     <!-- Inline blocking script: apply theme class + theme-color before first paint (FOUC) -->
     <script>

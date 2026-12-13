@@ -16,6 +16,43 @@ import { clearNativeClerkSession } from '../services/nativeAuthBridge';
  */
 const REALTIME_AUTH_REFRESH_MS = 50_000;
 
+/**
+ * The signed-in user's own Person row, remembered on this device so a repeat
+ * open can skip the "Syncing profile..." screen. ensure_my_person still runs
+ * on every open and replaces it; a failure there still shows AuthFailureScreen.
+ * Keyed by Clerk user id, so another account on the device never reuses it.
+ * Holds only the user's own profile; data access still goes through the JWT.
+ */
+const PERSON_CACHE_KEY = 'kb.person.v1';
+
+export const readCachedPerson = (clerkUserId: string): Person | null => {
+  try {
+    const raw = localStorage.getItem(PERSON_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.clerkUserId !== clerkUserId || !parsed?.person?.id) return null;
+    return parsed.person as Person;
+  } catch {
+    return null;
+  }
+};
+
+const writeCachedPerson = (clerkUserId: string, person: Person): void => {
+  try {
+    localStorage.setItem(PERSON_CACHE_KEY, JSON.stringify({ clerkUserId, person }));
+  } catch {
+    // Storage full or blocked: the next open just waits for the sync again.
+  }
+};
+
+const clearCachedPerson = (): void => {
+  try {
+    localStorage.removeItem(PERSON_CACHE_KEY);
+  } catch {
+    // ignore
+  }
+};
+
 interface AuthContextType {
   user: any | null; // Clerk User
   person: Person | null;
@@ -47,6 +84,7 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const clearSignedOutClientState = useCallback(() => {
     queryClient.clear();
     localStorage.removeItem('pendingInviteToken');
+    clearCachedPerson();
     useAppStore.getState().setSelectedGroupId(null);
     setPerson(null);
     setAuthError(null);
@@ -100,6 +138,12 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
           const token = await getClerkSupabaseToken();
           if (cancelled) return;
           await setRealtimeAuth(token);
+          if (cancelled) return;
+
+          // 1b. Repeat open on this device: show the app straight away with
+          //     the remembered profile while step 2 confirms it.
+          const cached = readCachedPerson(user.id);
+          if (cached) setPerson(cached);
 
           // 2. Upsert the Clerk user into the Supabase `people` table.
           const primaryEmail = user.primaryEmailAddress?.emailAddress || '';
@@ -111,6 +155,7 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
           );
           if (cancelled) return;
           setPerson(userProfile);
+          writeCachedPerson(user.id, userProfile);
 
           // 3. Refresh the Realtime JWT before Clerk's 60s TTL expires so the
           //    WS connection's RLS context stays valid. The timer is owned by
@@ -130,6 +175,7 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
               ? error
               : new Error('Unable to authenticate your account.');
             setPerson(null);
+            clearCachedPerson();
             setAuthError(authFailure);
             Sentry.captureException(authFailure);
           }
