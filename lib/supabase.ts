@@ -46,12 +46,39 @@ export class ClerkTokenError extends Error {
 export const isClerkTokenError = (error: unknown): error is ClerkTokenError =>
   error instanceof ClerkTokenError;
 
+/**
+ * While saved groups are shown before Clerk has signed in, a request made in
+ * that moment (e.g. adding an expense) waits for the sign-in instead of going
+ * out without a token. Released as soon as a token getter is set, when the
+ * preview ends, or after TOKEN_WAIT_MS.
+ */
+const TOKEN_WAIT_MS = 15_000;
+let tokenWait: Promise<void> | null = null;
+let releaseTokenWait: (() => void) | null = null;
+
+export const holdTokenRequestsUntilSignedIn = (): void => {
+  if (tokenWait) return;
+  tokenWait = new Promise<void>((resolve) => {
+    releaseTokenWait = resolve;
+  });
+};
+
+export const releaseTokenRequests = (): void => {
+  releaseTokenWait?.();
+  tokenWait = null;
+  releaseTokenWait = null;
+};
+
 /** Register Clerk `session.getToken` from React so REST/Realtime do not depend on `window.Clerk`. */
 export const setClerkTokenGetter = (getter: ClerkTokenGetter | null): void => {
   clerkTokenGetter = getter;
+  if (getter) releaseTokenRequests();
 };
 
 export const getClerkSupabaseToken = async (opts?: ClerkTokenOpts): Promise<string> => {
+  if (!clerkTokenGetter && tokenWait) {
+    await Promise.race([tokenWait, new Promise((resolve) => setTimeout(resolve, TOKEN_WAIT_MS))]);
+  }
   try {
     if (clerkTokenGetter) {
       const fromSession = await clerkTokenGetter(opts);

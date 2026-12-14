@@ -22,6 +22,8 @@ const h = vi.hoisted(() => ({
   mockEnsureUserExists: vi.fn(),
   setRealtimeAuthSpy: vi.fn<(token?: string | null) => Promise<void>>(),
   setClerkTokenGetterSpy: vi.fn(),
+  holdTokenRequestsSpy: vi.fn(),
+  releaseTokenRequestsSpy: vi.fn(),
   clearNativeClerkSessionSpy: vi.fn<() => Promise<void>>(),
   clerkState: {
     user: null as any,
@@ -45,6 +47,8 @@ vi.mock('../../../lib/supabase', () => ({
   },
   setRealtimeAuth: h.setRealtimeAuthSpy,
   setClerkTokenGetter: h.setClerkTokenGetterSpy,
+  holdTokenRequestsUntilSignedIn: h.holdTokenRequestsSpy,
+  releaseTokenRequests: h.releaseTokenRequestsSpy,
 }))
 
 vi.mock('../../../services/nativeAuthBridge', () => ({
@@ -85,6 +89,8 @@ beforeEach(() => {
   h.mockGetToken.mockReset().mockResolvedValue('jwt-token-v1')
   h.mockSignOut.mockReset().mockResolvedValue(undefined)
   h.setClerkTokenGetterSpy.mockReset()
+  h.holdTokenRequestsSpy.mockReset()
+  h.releaseTokenRequestsSpy.mockReset()
   h.clearNativeClerkSessionSpy.mockReset().mockResolvedValue(undefined)
   h.mockEnsureUserExists.mockReset().mockResolvedValue({
     id: 'person-1',
@@ -335,5 +341,104 @@ describe('SupabaseAuthContext — Realtime auth wiring', () => {
     })
 
     expect(h.setRealtimeAuthSpy).toHaveBeenCalledTimes(1)
+  })
+})
+
+// --- Saved groups first --------------------------------------------------------
+
+const SNAPSHOT = {
+  clerkUserId: 'clerk-user-1',
+  person: { id: 'person-1', name: 'Saved Name', avatarUrl: '', email: 'test@example.com', authUserId: 'clerk-user-1' },
+  savedAt: 1_700_000_000_000,
+  data: {
+    groups: [{ id: 'g1', name: 'Goa trip', members: ['person-1'] }],
+    transactions: [{ id: 't1', groupId: 'g1', amount: 100 }],
+  },
+}
+const signedInUser = { id: 'clerk-user-1', primaryEmailAddress: { emailAddress: 'test@example.com' }, fullName: 'Test User' }
+
+describe('SupabaseAuthContext — saved groups first', () => {
+  beforeEach(() => {
+    localStorage.setItem('kb.snapshot.v1', JSON.stringify(SNAPSHOT))
+    h.clerkState.isUserLoaded = false
+    h.clerkState.isSessionLoaded = false
+  })
+
+  it('shows the saved groups before Clerk has loaded, with fetching held back', () => {
+    let authRef: ReturnType<typeof useAuth> | undefined
+    renderWithProvider((value) => { authRef = value })
+
+    expect(authRef?.isPreview).toBe(true)
+    expect(authRef?.person?.id).toBe('person-1')
+    expect(queryClient.getQueryData(['groups', 'person-1'])).toEqual(SNAPSHOT.data.groups)
+    expect(queryClient.getQueryState(['groups', 'person-1'])?.dataUpdatedAt).toBe(1)
+    expect(h.holdTokenRequestsSpy).toHaveBeenCalled()
+  })
+
+  it('throws the saved copy away when Clerk says nobody is signed in', async () => {
+    let authRef: ReturnType<typeof useAuth> | undefined
+    const view = renderWithProvider((value) => { authRef = value })
+    expect(authRef?.isPreview).toBe(true)
+
+    h.clerkState.isUserLoaded = true
+    h.clerkState.isSessionLoaded = true
+    view.rerender(<SupabaseAuthProvider><Probe onAuth={(value) => { authRef = value }} /></SupabaseAuthProvider>)
+
+    await waitFor(() => expect(authRef?.isPreview).toBe(false))
+    expect(authRef?.person).toBeNull()
+    expect(localStorage.getItem('kb.snapshot.v1')).toBeNull()
+    expect(queryClient.getQueryData(['groups', 'person-1'])).toBeUndefined()
+    expect(h.releaseTokenRequestsSpy).toHaveBeenCalled()
+  })
+
+  it('throws the saved copy away when a different account signs in', async () => {
+    h.clerkState.isUserLoaded = true
+    h.clerkState.isSessionLoaded = true
+    h.clerkState.user = { ...signedInUser, id: 'clerk-user-2' }
+    h.clerkState.session = { id: 'sess-2' }
+    h.mockEnsureUserExists.mockResolvedValue({ id: 'person-2', name: 'Other', avatarUrl: '', email: 'o@example.com', authUserId: 'clerk-user-2' })
+
+    const seen: (string | undefined)[] = []
+    renderWithProvider((value) => { seen.push(value.person?.id) })
+
+    await waitFor(() => expect(seen.at(-1)).toBe('person-2'))
+    expect(seen).not.toContain('person-1')
+    expect(localStorage.getItem('kb.snapshot.v1')).toBeNull()
+  })
+
+  it('keeps the preview for the same account until the real profile arrives', async () => {
+    let authRef: ReturnType<typeof useAuth> | undefined
+    let release!: () => void
+    h.mockEnsureUserExists.mockImplementation(() => new Promise((resolve) => {
+      release = () => resolve({ id: 'person-1', name: 'Fresh Name', avatarUrl: '', email: 'test@example.com', authUserId: 'clerk-user-1' })
+    }))
+    const view = renderWithProvider((value) => { authRef = value })
+
+    h.clerkState.isUserLoaded = true
+    h.clerkState.isSessionLoaded = true
+    h.clerkState.user = signedInUser
+    h.clerkState.session = { id: 'sess-1' }
+    view.rerender(<SupabaseAuthProvider><Probe onAuth={(value) => { authRef = value }} /></SupabaseAuthProvider>)
+
+    await waitFor(() => expect(h.mockEnsureUserExists).toHaveBeenCalled())
+    expect(authRef?.isPreview).toBe(true)
+    expect(authRef?.person?.id).toBe('person-1')
+
+    await act(async () => { release() })
+    await waitFor(() => expect(authRef?.person?.name).toBe('Fresh Name'))
+    expect(authRef?.isPreview).toBe(false)
+    expect(localStorage.getItem('kb.snapshot.v1')).not.toBeNull()
+  })
+
+  it('does not preview on an invite link', () => {
+    window.history.pushState({}, '', '/invite/abc')
+    try {
+      let authRef: ReturnType<typeof useAuth> | undefined
+      renderWithProvider((value) => { authRef = value })
+      expect(authRef?.isPreview).toBe(false)
+      expect(authRef?.person).toBeNull()
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
   })
 })

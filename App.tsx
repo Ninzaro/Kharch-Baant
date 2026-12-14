@@ -50,6 +50,7 @@ import {
     withSyncTimeout,
 } from './lib/outbox';
 import { isClerkTokenError } from './lib/supabase';
+import { writeSnapshot } from './lib/savedSnapshot';
 import AuthFailureScreen from './components/auth/AuthFailureScreen';
 
 const App: React.FC = () => {
@@ -57,14 +58,17 @@ const App: React.FC = () => {
         assertSupabaseEnvironment();
     }
 
-    const { user, person, isSyncing, signOut } = useAuth();
+    const { user, person, isSyncing, signOut, isPreview } = useAuth();
     const currentUserId = person?.id || '';
+    // While saved groups are shown before sign-in finishes, nothing is fetched
+    // or subscribed; the saved copy is read from the cache as-is.
+    const liveId = isPreview ? undefined : person?.id;
 
     const qc = useQueryClient();
-    const groupsQuery = useGroupsQuery(person?.id);
-    const transactionsQuery = useTransactionsQuery(person?.id);
-    const paymentSourcesQuery = usePaymentSourcesQuery(person?.id);
-    const peopleQuery = usePeopleQuery(person?.id);
+    const groupsQuery = useGroupsQuery(person?.id, !isPreview);
+    const transactionsQuery = useTransactionsQuery(person?.id, !isPreview);
+    const paymentSourcesQuery = usePaymentSourcesQuery(person?.id, !isPreview);
+    const peopleQuery = usePeopleQuery(person?.id, !isPreview);
     const { data: groups = [], isLoading: groupsLoading } = groupsQuery;
     const { data: transactions = [], isLoading: txLoading } = transactionsQuery;
     const { data: paymentSources = [] } = paymentSourcesQuery;
@@ -79,6 +83,30 @@ const App: React.FC = () => {
     useEffect(() => {
         if (authQueryError) Sentry.captureException(authQueryError);
     }, [authQueryError]);
+
+    // Saved groups first: keep a copy of fresh home data on this device for
+    // the next open. Seeded (not yet refreshed) data has dataUpdatedAt 1 and
+    // is never written back.
+    const isFresh = (q: { isSuccess: boolean; dataUpdatedAt: number }) => q.isSuccess && q.dataUpdatedAt > 1;
+    useEffect(() => {
+        if (isPreview || !user?.id || !person || !isFresh(groupsQuery) || !isFresh(transactionsQuery)) return;
+        const timer = setTimeout(() => {
+            writeSnapshot({
+                clerkUserId: user.id,
+                person,
+                savedAt: Date.now(),
+                data: {
+                    groups: groupsQuery.data,
+                    transactions: transactionsQuery.data,
+                    paymentSources: isFresh(paymentSourcesQuery) ? paymentSourcesQuery.data : undefined,
+                    people: isFresh(peopleQuery) ? peopleQuery.data : undefined,
+                },
+            });
+        }, 1000);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isPreview, user?.id, person, groupsQuery.data, transactionsQuery.data, paymentSourcesQuery.data, peopleQuery.data]);
+    const showUpdating = isPreview || (groupsQuery.isFetching && groupsQuery.dataUpdatedAt === 1);
 
     // Identify the user in Sentry so error reports show who was affected
     useEffect(() => {
@@ -114,11 +142,11 @@ const App: React.FC = () => {
     }, []);
 
     // Realtime bridges
-    useRealtimeGroupsBridge(person?.id);
-    useRealtimeTransactionsBridge(person?.id);
-    useRealtimePaymentSourcesBridge(person?.id);
-    useRealtimePeopleBridge(person?.id);
-    useRealtimeGroupMembersBridge(person?.id);
+    useRealtimeGroupsBridge(liveId);
+    useRealtimeTransactionsBridge(liveId);
+    useRealtimePaymentSourcesBridge(liveId);
+    useRealtimePeopleBridge(liveId);
+    useRealtimeGroupMembersBridge(liveId);
     const activeGroups = React.useMemo(() => groups.filter(g => !g.isArchived), [groups]);
     // Moved to TanStack Query: transactions, people, paymentSources
     const [isLoading, setIsLoading] = useState(true);
@@ -808,7 +836,14 @@ const App: React.FC = () => {
             ) : (
                 <div className="flex-1 flex flex-col">
                     <header className="flex items-center justify-between px-page py-2 border-b border-border bg-card/80 backdrop-blur-lg safe-area-top">
-                        <h1 className="text-lg font-bold text-foreground tracking-tight">SplitFool</h1>
+                        <div className="flex items-center gap-2">
+                            <h1 className="text-lg font-bold text-foreground tracking-tight">SplitFool</h1>
+                            {showUpdating && (
+                                <span className="text-xs text-muted-foreground animate-pulse" role="status">
+                                    Updating...
+                                </span>
+                            )}
+                        </div>
                         <div className="flex items-center gap-2">
                             <UserMenu />
                             <button
@@ -1139,7 +1174,7 @@ import { isSsoFlowPending } from './utils/nativeDeepLinks';
 import { hideSplashOnce } from './lib/splash';
 
 const AppWithAuth: React.FC = () => {
-    const { user, person, loading, isSyncing, authError, retryAuth, signOut } = useAuth();
+    const { user, person, loading, isSyncing, authError, retryAuth, signOut, isPreview } = useAuth();
     const { isNative } = useNativeOAuth();
     const [showEmailAuth, setShowEmailAuth] = useState(false);
     const [takingLong, setTakingLong] = useState(false);
@@ -1154,7 +1189,8 @@ const AppWithAuth: React.FC = () => {
         )
     );
 
-    const waitingForAuth = loading || Boolean(user && isSyncing && !person);
+    // With saved groups on this device, show them instead of waiting for Clerk.
+    const waitingForAuth = (loading && !isPreview) || Boolean(user && isSyncing && !person);
     useEffect(() => {
         if (!waitingForAuth) hideSplashOnce();
     }, [waitingForAuth]);
@@ -1276,6 +1312,11 @@ const AppWithAuth: React.FC = () => {
                 </div>
             </div>
         );
+    }
+
+    // Saved groups first: sign-in is still finishing in the background.
+    if (isPreview && !inviteInfo?.token) {
+        return <App />;
     }
 
     // Dedicated Invite Acceptance Page (works pre/post auth)

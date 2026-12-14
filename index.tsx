@@ -63,6 +63,8 @@ if (!rootElement) {
 }
 
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+// Set in production builds (vite.config.ts): Clerk's script ships with the app.
+const CLERK_JS_URL = import.meta.env.VITE_CLERK_JS_URL || undefined;
 
 const root = ReactDOM.createRoot(rootElement);
 
@@ -81,7 +83,7 @@ if (!PUBLISHABLE_KEY) {
   root.render(
     <React.StrictMode>
       <ErrorBoundary>
-        <ClerkProvider publishableKey={PUBLISHABLE_KEY} afterSignOutUrl="/">
+        <ClerkProvider publishableKey={PUBLISHABLE_KEY} clerkJSUrl={CLERK_JS_URL} afterSignOutUrl="/">
           <QueryClientProvider client={queryClient}>
             <SupabaseAuthProvider>
               <ToastProvider>

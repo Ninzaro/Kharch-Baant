@@ -54,35 +54,35 @@ export const useExpenseCommentsQuery = (transactionId?: string) =>
   })
 
 // Groups
-export const useGroupsQuery = (personId?: string) =>
+export const useGroupsQuery = (personId?: string, enabled = true) =>
   useQuery({
     queryKey: qk.groups(personId),
     queryFn: () => api.getGroups(personId),
-    enabled: !!personId,
+    enabled: !!personId && enabled,
   })
 
 // Transactions
-export const useTransactionsQuery = (personId?: string) =>
+export const useTransactionsQuery = (personId?: string, enabled = true) =>
   useQuery({
     queryKey: qk.transactions(personId),
     queryFn: () => api.getTransactions(personId),
-    enabled: !!personId,
+    enabled: !!personId && enabled,
   })
 
 // Payment Sources
-export const usePaymentSourcesQuery = (personId?: string) =>
+export const usePaymentSourcesQuery = (personId?: string, enabled = true) =>
   useQuery({
     queryKey: qk.paymentSources(personId),
     queryFn: () => api.getPaymentSources(personId),
-    enabled: !!personId,
+    enabled: !!personId && enabled,
   })
 
 // People
-export const usePeopleQuery = (personId?: string) =>
+export const usePeopleQuery = (personId?: string, enabled = true) =>
   useQuery({
     queryKey: qk.people(personId),
     queryFn: () => api.getPeople(personId),
-    enabled: !!personId,
+    enabled: !!personId && enabled,
   })
 
 // Helper: integrate Supabase realtime with cache updates
