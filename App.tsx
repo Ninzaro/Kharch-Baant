@@ -50,6 +50,7 @@ import {
     withSyncTimeout,
 } from './lib/outbox';
 import { isClerkTokenError } from './lib/supabase';
+import { writeSnapshot } from './lib/savedSnapshot';
 import AuthFailureScreen from './components/auth/AuthFailureScreen';
 
 const App: React.FC = () => {
@@ -57,14 +58,17 @@ const App: React.FC = () => {
         assertSupabaseEnvironment();
     }
 
-    const { user, person, isSyncing, signOut } = useAuth();
+    const { user, person, isSyncing, signOut, isPreview } = useAuth();
     const currentUserId = person?.id || '';
+    // While saved groups are shown before sign-in finishes, nothing is fetched
+    // or subscribed; the saved copy is read from the cache as-is.
+    const liveId = isPreview ? undefined : person?.id;
 
     const qc = useQueryClient();
-    const groupsQuery = useGroupsQuery(person?.id);
-    const transactionsQuery = useTransactionsQuery(person?.id);
-    const paymentSourcesQuery = usePaymentSourcesQuery(person?.id);
-    const peopleQuery = usePeopleQuery(person?.id);
+    const groupsQuery = useGroupsQuery(person?.id, !isPreview);
+    const transactionsQuery = useTransactionsQuery(person?.id, !isPreview);
+    const paymentSourcesQuery = usePaymentSourcesQuery(person?.id, !isPreview);
+    const peopleQuery = usePeopleQuery(person?.id, !isPreview);
     const { data: groups = [], isLoading: groupsLoading } = groupsQuery;
     const { data: transactions = [], isLoading: txLoading } = transactionsQuery;
     const { data: paymentSources = [] } = paymentSourcesQuery;
@@ -79,6 +83,30 @@ const App: React.FC = () => {
     useEffect(() => {
         if (authQueryError) Sentry.captureException(authQueryError);
     }, [authQueryError]);
+
+    // Saved groups first: keep a copy of fresh home data on this device for
+    // the next open. Seeded (not yet refreshed) data has dataUpdatedAt 1 and
+    // is never written back.
+    const isFresh = (q: { isSuccess: boolean; dataUpdatedAt: number }) => q.isSuccess && q.dataUpdatedAt > 1;
+    useEffect(() => {
+        if (isPreview || !user?.id || !person || !isFresh(groupsQuery) || !isFresh(transactionsQuery)) return;
+        const timer = setTimeout(() => {
+            writeSnapshot({
+                clerkUserId: user.id,
+                person,
+                savedAt: Date.now(),
+                data: {
+                    groups: groupsQuery.data,
+                    transactions: transactionsQuery.data,
+                    paymentSources: isFresh(paymentSourcesQuery) ? paymentSourcesQuery.data : undefined,
+                    people: isFresh(peopleQuery) ? peopleQuery.data : undefined,
+                },
+            });
+        }, 1000);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isPreview, user?.id, person, groupsQuery.data, transactionsQuery.data, paymentSourcesQuery.data, peopleQuery.data]);
+    const showUpdating = isPreview || (groupsQuery.isFetching && groupsQuery.dataUpdatedAt === 1);
 
     // Identify the user in Sentry so error reports show who was affected
     useEffect(() => {
@@ -114,11 +142,11 @@ const App: React.FC = () => {
     }, []);
 
     // Realtime bridges
-    useRealtimeGroupsBridge(person?.id);
-    useRealtimeTransactionsBridge(person?.id);
-    useRealtimePaymentSourcesBridge(person?.id);
-    useRealtimePeopleBridge(person?.id);
-    useRealtimeGroupMembersBridge(person?.id);
+    useRealtimeGroupsBridge(liveId);
+    useRealtimeTransactionsBridge(liveId);
+    useRealtimePaymentSourcesBridge(liveId);
+    useRealtimePeopleBridge(liveId);
+    useRealtimeGroupMembersBridge(liveId);
     const activeGroups = React.useMemo(() => groups.filter(g => !g.isArchived), [groups]);
     // Moved to TanStack Query: transactions, people, paymentSources
     const [isLoading, setIsLoading] = useState(true);
@@ -808,7 +836,14 @@ const App: React.FC = () => {
             ) : (
                 <div className="flex-1 flex flex-col">
                     <header className="flex items-center justify-between px-page py-2 border-b border-border bg-card/80 backdrop-blur-lg safe-area-top">
-                        <h1 className="text-lg font-bold text-foreground tracking-tight">SplitFool</h1>
+                        <div className="flex items-center gap-2">
+                            <h1 className="text-lg font-bold text-foreground tracking-tight">SplitFool</h1>
+                            {showUpdating && (
+                                <output className="text-xs text-muted-foreground animate-pulse">
+                                    Updating...
+                                </output>
+                            )}
+                        </div>
                         <div className="flex items-center gap-2">
                             <UserMenu />
                             <button
@@ -1138,23 +1173,64 @@ import { useNativeOAuth } from './hooks/useNativeOAuth';
 import { isSsoFlowPending } from './utils/nativeDeepLinks';
 import { hideSplashOnce } from './lib/splash';
 
+/** True while the URL is part of a Clerk sign-in round trip. */
+const isSsoCallbackLocation = (): boolean => {
+    if (typeof window === 'undefined') return false;
+    const { pathname, search, hash } = window.location;
+    return (
+        pathname.startsWith('/sso-callback') ||
+        pathname.includes('native-sso') ||
+        search.includes('__clerk_status') ||
+        hash.includes('__clerk_status') ||
+        search.includes('__clerk_created_session') ||
+        isSsoFlowPending()
+    );
+};
+
+/** Spinner while Clerk loads or the profile syncs. */
+const ConnectingScreen: React.FC<{ isSyncing: boolean; takingLong: boolean }> = ({ isSyncing, takingLong }) => (
+    <div className="h-screen w-screen flex items-center justify-center bg-background text-foreground font-sans p-6">
+        <div className="text-center max-w-sm">
+            <div className="animate-spin rounded-full h-12 w-12 border-2 border-primary border-t-transparent mx-auto mb-4" />
+            <p className="text-foreground font-medium mb-1">
+                {isSyncing ? "Syncing profile..." : "Connecting to authentication..."}
+            </p>
+            <p className="text-xs text-muted-foreground">Please wait a moment</p>
+            {takingLong && (
+                <div className="mt-6 p-4 bg-card border border-border rounded-xl text-xs space-y-3">
+                    <p className="text-muted-foreground">Taking longer than usual to connect. Please check your internet connection.</p>
+                    <button
+                        onClick={() => window.location.reload()}
+                        className="w-full py-2 px-4 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-primary/90 transition-colors"
+                    >
+                        Retry / Reload
+                    </button>
+                </div>
+            )}
+        </div>
+    </div>
+);
+
+/** Sign-in entry: welcome screen then email form on the phone app, form on the web. */
+const SignedOutScreen: React.FC<{
+    isNative: boolean;
+    showEmailAuth: boolean;
+    setShowEmailAuth: (show: boolean) => void;
+}> = ({ isNative, showEmailAuth, setShowEmailAuth }) => {
+    if (!isNative) return <AuthScreen />;
+    if (showEmailAuth) return <AuthScreen onBack={() => setShowEmailAuth(false)} />;
+    return <WelcomeScreen onContinue={() => setShowEmailAuth(true)} />;
+};
+
 const AppWithAuth: React.FC = () => {
-    const { user, person, loading, isSyncing, authError, retryAuth, signOut } = useAuth();
+    const { user, person, loading, isSyncing, authError, retryAuth, signOut, isPreview } = useAuth();
     const { isNative } = useNativeOAuth();
     const [showEmailAuth, setShowEmailAuth] = useState(false);
     const [takingLong, setTakingLong] = useState(false);
-    const [isSsoCallback, setIsSsoCallback] = useState(() => 
-        typeof window !== 'undefined' && (
-            window.location.pathname.startsWith('/sso-callback') ||
-            window.location.pathname.includes('native-sso') ||
-            window.location.search.includes('__clerk_status') ||
-            window.location.hash.includes('__clerk_status') ||
-            window.location.search.includes('__clerk_created_session') ||
-            isSsoFlowPending()
-        )
-    );
+    const [isSsoCallback, setIsSsoCallback] = useState(isSsoCallbackLocation);
 
-    const waitingForAuth = loading || Boolean(user && isSyncing && !person);
+    // With saved groups on this device, show them instead of waiting for Clerk.
+    const waitingForAuth = (loading && !isPreview) || Boolean(user && isSyncing && !person);
     useEffect(() => {
         if (!waitingForAuth) hideSplashOnce();
     }, [waitingForAuth]);
@@ -1218,14 +1294,7 @@ const AppWithAuth: React.FC = () => {
                 localStorage.setItem('pendingInviteToken', token);
                 setInviteInfo({ token });
             }
-            setIsSsoCallback(
-                window.location.pathname.startsWith('/sso-callback') ||
-                window.location.pathname.includes('native-sso') ||
-                window.location.search.includes('__clerk_status') ||
-                window.location.hash.includes('__clerk_status') ||
-                window.location.search.includes('__clerk_created_session') ||
-                isSsoFlowPending()
-            );
+            setIsSsoCallback(isSsoCallbackLocation());
         };
         syncFromLocation();
         window.addEventListener('popstate', syncFromLocation);
@@ -1254,28 +1323,12 @@ const AppWithAuth: React.FC = () => {
     }
 
     if (waitingForAuth) {
-        return (
-            <div className="h-screen w-screen flex items-center justify-center bg-background text-foreground font-sans p-6">
-                <div className="text-center max-w-sm">
-                    <div className="animate-spin rounded-full h-12 w-12 border-2 border-primary border-t-transparent mx-auto mb-4" />
-                    <p className="text-foreground font-medium mb-1">
-                        {isSyncing ? "Syncing profile..." : "Connecting to authentication..."}
-                    </p>
-                    <p className="text-xs text-muted-foreground">Please wait a moment</p>
-                    {takingLong && (
-                        <div className="mt-6 p-4 bg-card border border-border rounded-xl text-xs space-y-3">
-                            <p className="text-muted-foreground">Taking longer than usual to connect. Please check your internet connection.</p>
-                            <button
-                                onClick={() => window.location.reload()}
-                                className="w-full py-2 px-4 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-primary/90 transition-colors"
-                            >
-                                Retry / Reload
-                            </button>
-                        </div>
-                    )}
-                </div>
-            </div>
-        );
+        return <ConnectingScreen isSyncing={isSyncing} takingLong={takingLong} />;
+    }
+
+    // Saved groups first: sign-in is still finishing in the background.
+    if (isPreview && !inviteInfo?.token) {
+        return <App />;
     }
 
     // Dedicated Invite Acceptance Page (works pre/post auth)
@@ -1284,17 +1337,13 @@ const AppWithAuth: React.FC = () => {
     }
 
     if (!user) {
-        if (isNative) {
-            if (showEmailAuth) {
-                return <AuthScreen onBack={() => setShowEmailAuth(false)} />;
-            }
-            return (
-                <WelcomeScreen
-                    onContinue={() => setShowEmailAuth(true)}
-                />
-            );
-        }
-        return <AuthScreen />;
+        return (
+            <SignedOutScreen
+                isNative={isNative}
+                showEmailAuth={showEmailAuth}
+                setShowEmailAuth={setShowEmailAuth}
+            />
+        );
     }
 
     return <App />;

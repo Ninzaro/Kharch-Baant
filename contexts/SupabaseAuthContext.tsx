@@ -2,7 +2,20 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import * as Sentry from '@sentry/react';
 import { useUser, useClerk, useSession } from '@clerk/clerk-react';
 import { ensureUserExists } from '../services/supabaseApiService';
-import { getClerkSupabaseToken, setRealtimeAuth, setClerkTokenGetter } from '../lib/supabase';
+import {
+  getClerkSupabaseToken,
+  setRealtimeAuth,
+  setClerkTokenGetter,
+  holdTokenRequestsUntilSignedIn,
+  releaseTokenRequests,
+} from '../lib/supabase';
+import {
+  SavedSnapshot,
+  clearSnapshot,
+  isPlainAppOpen,
+  readSnapshot,
+  seedQueryCache,
+} from '../lib/savedSnapshot';
 import { queryClient } from '../lib/queryClient';
 import { useAppStore } from '../store/appStore';
 import { Person } from '../types';
@@ -56,6 +69,11 @@ const clearCachedPerson = (): void => {
 interface AuthContextType {
   user: any | null; // Clerk User
   person: Person | null;
+  /**
+   * True while saved groups from this device are shown before sign-in has
+   * confirmed the account. Queries and realtime stay off until it is false.
+   */
+  isPreview: boolean;
   session: any | null; // Clerk Session
   loading: boolean;
   isSyncing: boolean;
@@ -81,10 +99,42 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
   
   const loading = !isUserLoaded || !isSessionLoaded;
 
+  // Saved groups first: read once, before the app's first render.
+  const [preview, setPreview] = useState<SavedSnapshot | null>(() => {
+    if (!isPlainAppOpen()) return null;
+    const snapshot = readSnapshot();
+    if (!snapshot) return null;
+    seedQueryCache(queryClient, snapshot);
+    holdTokenRequestsUntilSignedIn();
+    return snapshot;
+  });
+
+  const endPreview = useCallback((discard: boolean) => {
+    if (discard) {
+      clearSnapshot();
+      clearCachedPerson();
+      queryClient.clear();
+    }
+    setPreview(null);
+    releaseTokenRequests();
+  }, []);
+
+  // Stop the preview as soon as sign-in has an answer: the real profile, no
+  // account, another account, or a failure. Only the matching account keeps
+  // what is on screen; anything else throws the saved copy away.
+  useEffect(() => {
+    if (!preview) return;
+    if (!isUserLoaded) return;
+    if (!user || user.id !== preview.clerkUserId) {
+      endPreview(true);
+    }
+  }, [preview, user, isUserLoaded, endPreview]);
+
   const clearSignedOutClientState = useCallback(() => {
     queryClient.clear();
     localStorage.removeItem('pendingInviteToken');
     clearCachedPerson();
+    clearSnapshot();
     useAppStore.getState().setSelectedGroupId(null);
     setPerson(null);
     setAuthError(null);
@@ -156,6 +206,7 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
           if (cancelled) return;
           setPerson(userProfile);
           writeCachedPerson(user.id, userProfile);
+          setPreview(null);
 
           // 3. Refresh the Realtime JWT before Clerk's 60s TTL expires so the
           //    WS connection's RLS context stays valid. The timer is owned by
@@ -176,6 +227,8 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
               : new Error('Unable to authenticate your account.');
             setPerson(null);
             clearCachedPerson();
+            clearSnapshot();
+            setPreview(null);
             setAuthError(authFailure);
             Sentry.captureException(authFailure);
           }
@@ -230,11 +283,20 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setPerson(updated);
   };
 
+  // The saved profile stands in only for the same account, and only until
+  // the real one arrives.
+  const previewPerson =
+    preview && !person && (!isUserLoaded || user?.id === preview.clerkUserId)
+      ? preview.person
+      : null;
+  const isPreview = Boolean(previewPerson);
+
   return (
     <AuthContext.Provider
       value={{
         user,
-        person,
+        person: person ?? previewPerson,
+        isPreview,
         session,
         loading,
         isSyncing,

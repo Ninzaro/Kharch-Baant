@@ -18,6 +18,34 @@ function injectNativeSsoClerkKey(publishableKey: string) {
     },
   };
 }
+/**
+ * Ship Clerk's sign-in script (and its lazy chunks) with the app instead of
+ * downloading it from clerk.motamaati.in on every open. The files live in
+ * vendor/clerk-js/<version>/ (scripts/update-clerk-js.mjs fetches them from
+ * npm; keep its CLERK_JS_VERSION the same as this one); the folder name carries the version so an old cached copy is never
+ * reused. Clerk fixes reach users only when this is updated and released.
+ */
+const CLERK_JS_VERSION = '5.128.3';
+const CLERK_JS_DIR = `clerk-js/${CLERK_JS_VERSION}`;
+
+function copyClerkJs() {
+  return {
+    name: 'copy-clerk-js',
+    apply: 'build' as const,
+    closeBundle() {
+      const src = path.resolve(__dirname, 'vendor', CLERK_JS_DIR);
+      if (!fs.existsSync(path.join(src, 'clerk.browser.js'))) {
+        throw new Error(`Missing vendor/${CLERK_JS_DIR}. Run: node scripts/update-clerk-js.mjs ${CLERK_JS_VERSION}`);
+      }
+      const out = path.resolve(__dirname, 'dist', CLERK_JS_DIR);
+      fs.mkdirSync(out, { recursive: true });
+      for (const file of fs.readdirSync(src)) {
+        fs.copyFileSync(path.join(src, file), path.join(out, file));
+      }
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, process.cwd(), '');
     const clerkPk = env.VITE_CLERK_PUBLISHABLE_KEY || process.env.VITE_CLERK_PUBLISHABLE_KEY || '';
@@ -29,6 +57,7 @@ export default defineConfig(({ mode }) => {
       },
       plugins: [
         injectNativeSsoClerkKey(clerkPk),
+        copyClerkJs(),
         react(),
         VitePWA({
           // Dev: do not register SW (stale caches caused blank screens + old CDN html2canvas)
@@ -75,6 +104,8 @@ export default defineConfig(({ mode }) => {
           },
           workbox: {
             globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,woff,woff2}'],
+            // Clerk's own chunks load on demand; don't make every visit download all of them.
+            globIgnores: ['**/clerk-js/**'],
             cleanupOutdatedCaches: true,
             // Do not claim clients or skip waiting automatically to prevent auto page reloads
             clientsClaim: false,
@@ -122,6 +153,10 @@ export default defineConfig(({ mode }) => {
         // Prefer loadEnv(.env.local) over bare process.env so local dev always
         // picks up file-based secrets. Never JSON.stringify(undefined) — that
         // breaks define and can blank import.meta.env.* at runtime.
+        // Built app loads Clerk from its own files; dev keeps Clerk's CDN.
+        'import.meta.env.VITE_CLERK_JS_URL': JSON.stringify(
+          mode === 'production' ? `/${CLERK_JS_DIR}/clerk.browser.js` : ''
+        ),
         'import.meta.env.VITE_CLERK_PUBLISHABLE_KEY': JSON.stringify(
           env.VITE_CLERK_PUBLISHABLE_KEY || process.env.VITE_CLERK_PUBLISHABLE_KEY || ''
         ),

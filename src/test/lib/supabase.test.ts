@@ -12,11 +12,14 @@ vi.unmock('../../../lib/supabase');
 import {
   ClerkTokenError,
   getClerkSupabaseToken,
+  holdTokenRequestsUntilSignedIn,
+  releaseTokenRequests,
   setClerkTokenGetter,
   setRealtimeAuth,
 } from '../../../lib/supabase';
 
 afterEach(() => {
+  releaseTokenRequests();
   setClerkTokenGetter(null);
   delete (window as any).Clerk;
   realtimeAuth.setAuth.mockReset().mockResolvedValue(undefined);
@@ -58,5 +61,27 @@ describe('setRealtimeAuth', () => {
   it('does not throw when setAuth rejects', async () => {
     realtimeAuth.setAuth.mockRejectedValue(new Error('ws down'));
     await expect(setRealtimeAuth('jwt-live')).resolves.toBeUndefined();
+  });
+});
+
+describe('holding requests while saved groups are shown', () => {
+  it('waits for sign-in instead of sending a request without a token', async () => {
+    holdTokenRequestsUntilSignedIn();
+    let settled: string | undefined;
+    const pending = getClerkSupabaseToken().then((t) => { settled = t; });
+
+    await Promise.resolve();
+    expect(settled).toBeUndefined();
+
+    setClerkTokenGetter(async () => 'jwt-after-sign-in');
+    await pending;
+    expect(settled).toBe('jwt-after-sign-in');
+  });
+
+  it('lets a held request go when the preview ends without a sign-in', async () => {
+    holdTokenRequestsUntilSignedIn();
+    const pending = getClerkSupabaseToken();
+    releaseTokenRequests();
+    await expect(pending).resolves.toBe('');
   });
 });
