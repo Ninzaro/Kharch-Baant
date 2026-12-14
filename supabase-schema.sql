@@ -205,7 +205,7 @@ ALTER TABLE payment_sources ENABLE ROW LEVEL SECURITY;
 --   20261211081414_owner_approved_seat_claims.sql
 --   20261211093955_settle_up_whole_paise.sql
 --   20261211101522_single_use_seat_links.sql
---   20261214080000_one_join_door.sql
+--   20261214074131_one_join_door.sql
 -- Fresh installs: run those migrations after this schema file.
 
 -- R-20 containment: clients create people only through RPCs.
