@@ -236,6 +236,60 @@ describe('SupabaseAuthContext — Realtime auth wiring', () => {
     expect(h.setRealtimeAuthSpy).toHaveBeenCalledWith('jwt-token-recovered')
   })
 
+  it('shows the remembered profile on a repeat open before ensure_my_person answers', async () => {
+    h.clerkState.user = { id: 'clerk-user-1', primaryEmailAddress: { emailAddress: 'test@example.com' }, fullName: 'Test User' }
+    h.clerkState.session = { id: 'sess-1' }
+    localStorage.setItem('kb.person.v1', JSON.stringify({
+      clerkUserId: 'clerk-user-1',
+      person: { id: 'person-1', name: 'Cached Name', avatarUrl: '', email: 'test@example.com', authUserId: 'clerk-user-1' },
+    }))
+    let release!: () => void
+    h.mockEnsureUserExists.mockImplementation(() => new Promise((resolve) => {
+      release = () => resolve({ id: 'person-1', name: 'Fresh Name', avatarUrl: '', email: 'test@example.com', authUserId: 'clerk-user-1' })
+    }))
+
+    let authRef: ReturnType<typeof useAuth> | undefined
+    renderWithProvider((value) => { authRef = value })
+
+    await waitFor(() => expect(authRef?.person?.name).toBe('Cached Name'))
+    expect(h.setRealtimeAuthSpy).toHaveBeenCalledWith('jwt-token-v1')
+
+    await act(async () => { release() })
+    await waitFor(() => expect(authRef?.person?.name).toBe('Fresh Name'))
+    expect(JSON.parse(localStorage.getItem('kb.person.v1')!).person.name).toBe('Fresh Name')
+  })
+
+  it('ignores a remembered profile that belongs to another account', async () => {
+    h.clerkState.user = { id: 'clerk-user-1', primaryEmailAddress: { emailAddress: 'test@example.com' }, fullName: 'Test User' }
+    h.clerkState.session = { id: 'sess-1' }
+    localStorage.setItem('kb.person.v1', JSON.stringify({
+      clerkUserId: 'clerk-user-2',
+      person: { id: 'person-2', name: 'Someone Else', avatarUrl: '', email: 'x@example.com', authUserId: 'clerk-user-2' },
+    }))
+    const seen: (string | undefined)[] = []
+    renderWithProvider((value) => { seen.push(value.person?.id) })
+
+    await waitFor(() => expect(seen.at(-1)).toBe('person-1'))
+    expect(seen).not.toContain('person-2')
+  })
+
+  it('forgets the remembered profile when the sync fails', async () => {
+    h.clerkState.user = { id: 'clerk-user-1', primaryEmailAddress: { emailAddress: 'test@example.com' }, fullName: 'Test User' }
+    h.clerkState.session = { id: 'sess-1' }
+    localStorage.setItem('kb.person.v1', JSON.stringify({
+      clerkUserId: 'clerk-user-1',
+      person: { id: 'person-1', name: 'Cached Name', avatarUrl: '', email: 'test@example.com', authUserId: 'clerk-user-1' },
+    }))
+    h.mockEnsureUserExists.mockRejectedValue(new Error('rpc down'))
+
+    let authRef: ReturnType<typeof useAuth> | undefined
+    renderWithProvider((value) => { authRef = value })
+
+    await waitFor(() => expect(authRef?.authError?.message).toBe('rpc down'))
+    expect(authRef?.person).toBeNull()
+    expect(localStorage.getItem('kb.person.v1')).toBeNull()
+  })
+
   it('still clears the WebView session when native sign-out fails', async () => {
     h.clerkState.user = { id: 'clerk-user-1', primaryEmailAddress: { emailAddress: 'test@example.com' }, fullName: 'Test User' }
     h.clerkState.session = { id: 'sess-1' }

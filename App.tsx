@@ -1136,6 +1136,7 @@ import WelcomeScreen from './components/auth/WelcomeScreen';
 import SsoFinish from './components/auth/SsoFinish';
 import { useNativeOAuth } from './hooks/useNativeOAuth';
 import { isSsoFlowPending } from './utils/nativeDeepLinks';
+import { hideSplashOnce } from './lib/splash';
 
 const AppWithAuth: React.FC = () => {
     const { user, person, loading, isSyncing, authError, retryAuth, signOut } = useAuth();
@@ -1152,6 +1153,11 @@ const AppWithAuth: React.FC = () => {
             isSsoFlowPending()
         )
     );
+
+    const waitingForAuth = loading || Boolean(user && isSyncing && !person);
+    useEffect(() => {
+        if (!waitingForAuth) hideSplashOnce();
+    }, [waitingForAuth]);
 
     useEffect(() => {
         if (!loading) {
@@ -1247,7 +1253,7 @@ const AppWithAuth: React.FC = () => {
         );
     }
 
-    if (loading || (user && isSyncing && !person)) {
+    if (waitingForAuth) {
         return (
             <div className="h-screen w-screen flex items-center justify-center bg-background text-foreground font-sans p-6">
                 <div className="text-center max-w-sm">

@@ -10,7 +10,6 @@ import { queryClient } from './lib/queryClient';
 import { resumeAfterBackground } from './lib/resumeSync';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
-import { SplashScreen } from '@capacitor/splash-screen';
 import { App as CapacitorApp } from '@capacitor/app';
 import { registerNativeDeepLinkListener } from './utils/nativeDeepLinks';
 
@@ -38,9 +37,9 @@ const initCapacitor = async () => {
       await StatusBar.setStyle({ style: Style.Dark });
       await StatusBar.setBackgroundColor({ color: '#1e293b' });
       
-      // Hide splash screen after app is ready
-      await SplashScreen.hide();
-      
+      // The launch screen is hidden by AppWithAuth (lib/splash.ts) once the
+      // first real screen is ready, not here, so "Connecting..." isn't shown.
+
       // Handle app state changes
       CapacitorApp.addListener('appStateChange', ({ isActive }) => {
         if (isActive) {
