@@ -1379,11 +1379,9 @@ export const dismissJoinRequest = async (requestId: string): Promise<void> => {
   if (error) throw error;
 };
 
-const runOwnerRpc = async (
-  fn: 'reset_group_links' | 'set_group_join_approval',
-  args: Record<string, unknown>,
-): Promise<{ success: boolean; error?: string }> => {
-  const { data, error } = await supabase.rpc(fn, args);
+type OwnerRpcResult = { data: unknown; error: { message: string } | null };
+
+const readOwnerRpc = ({ data, error }: OwnerRpcResult): { success: boolean; error?: string } => {
   if (error) return { success: false, error: error.message };
   const payload = parseRpcJson<{ success?: boolean; error?: string }>(data);
   return payload?.success
@@ -1392,12 +1390,14 @@ const runOwnerRpc = async (
 };
 
 /** Owner switches off every invite link of the group. */
-export const resetGroupLinks = (groupId: string) =>
-  runOwnerRpc('reset_group_links', { p_group_id: groupId });
+export const resetGroupLinks = async (groupId: string) =>
+  readOwnerRpc(await supabase.rpc('reset_group_links', { p_group_id: groupId }));
 
 /** Owner turns "approve new members" on or off. */
-export const setGroupJoinApproval = (groupId: string, required: boolean) =>
-  runOwnerRpc('set_group_join_approval', { p_group_id: groupId, p_required: required });
+export const setGroupJoinApproval = async (groupId: string, required: boolean) =>
+  readOwnerRpc(
+    await supabase.rpc('set_group_join_approval', { p_group_id: groupId, p_required: required }),
+  );
 
 /**
  * Deactivate an invite
