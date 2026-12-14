@@ -4,7 +4,8 @@
  * chunks) from the published npm package into vendor/clerk-js/<version>/,
  * so the app ships it instead of downloading it from Clerk on every open.
  *
- * Usage: node scripts/update-clerk-js.mjs 5.128.3
+ * Usage: set CLERK_JS_VERSION below (and the same value in vite.config.ts),
+ * then run: node scripts/update-clerk-js.mjs
  *
  * The tarball comes from the npm registry and is checked against the
  * registry's sha512 integrity before anything is written. No other program
@@ -21,11 +22,9 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
-const version = process.argv[2];
-if (!version || !/^5\.\d+\.\d+$/.test(version)) {
-  console.error('Give an exact @clerk/clerk-js 5.x version, e.g. 5.128.3');
-  process.exit(1);
-}
+// Keep in step with CLERK_JS_VERSION in vite.config.ts.
+const CLERK_JS_VERSION = '5.128.3';
+const REGISTRY = 'https://registry.npmjs.org/@clerk/clerk-js';
 
 const wanted = (name) =>
   name === 'clerk.browser.js' || name === 'LICENSE' || /^[\w-]+_clerk\.browser_[0-9a-f]+_[\d.]+\.js$/.test(name);
@@ -36,11 +35,15 @@ function* tarEntries(buf) {
   while (offset + 512 <= buf.length) {
     const header = buf.subarray(offset, offset + 512);
     if (header.every((b) => b === 0)) return;
-    const field = (start, len) => header.subarray(start, start + len).toString('utf8').replace(/\0.*$/s, '');
+    const field = (start, len) => {
+      const text = header.subarray(start, start + len).toString('utf8');
+      const end = text.indexOf('\0');
+      return end === -1 ? text : text.slice(0, end);
+    };
     const name = field(0, 100);
     const prefix = field(345, 155);
-    const size = parseInt(field(124, 12).trim() || '0', 8);
-    const type = String.fromCharCode(header[156] || 48);
+    const size = Number.parseInt(field(124, 12).trim() || '0', 8);
+    const type = String.fromCodePoint(header[156] || 48);
     const body = buf.subarray(offset + 512, offset + 512 + size);
     yield { path: prefix ? `${prefix}/${name}` : name, type, body };
     offset += 512 + Math.ceil(size / 512) * 512;
@@ -48,15 +51,15 @@ function* tarEntries(buf) {
 }
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const meta = await (await fetch(`https://registry.npmjs.org/@clerk/clerk-js/${version}`)).json();
-const { tarball, integrity } = meta.dist ?? {};
-if (!tarball || !integrity?.startsWith('sha512-')) throw new Error('Registry gave no tarball or sha512 integrity');
+const meta = await (await fetch(`${REGISTRY}/${CLERK_JS_VERSION}`)).json();
+const integrity = meta.dist?.integrity;
+if (!integrity?.startsWith('sha512-')) throw new Error('Registry gave no sha512 integrity');
 
-const tgz = Buffer.from(await (await fetch(tarball)).arrayBuffer());
+const tgz = Buffer.from(await (await fetch(`${REGISTRY}/-/clerk-js-${CLERK_JS_VERSION}.tgz`)).arrayBuffer());
 const digest = 'sha512-' + crypto.createHash('sha512').update(tgz).digest('base64');
 if (digest !== integrity) throw new Error('Tarball does not match the registry integrity');
 
-const out = path.join(root, 'vendor', 'clerk-js', version);
+const out = path.join(root, 'vendor', 'clerk-js', CLERK_JS_VERSION);
 fs.rmSync(path.join(root, 'vendor', 'clerk-js'), { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 
@@ -69,5 +72,4 @@ for (const entry of tarEntries(zlib.gunzipSync(tgz))) {
   fs.writeFileSync(path.join(out, match[1]), entry.body);
   count += 1;
 }
-console.log(`Copied ${count} files to vendor/clerk-js/${version}`);
-console.log(`Now set CLERK_JS_VERSION = '${version}' in vite.config.ts.`);
+console.log(`Copied ${count} files to vendor/clerk-js/${CLERK_JS_VERSION}`);

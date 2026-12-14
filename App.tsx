@@ -1187,6 +1187,41 @@ const isSsoCallbackLocation = (): boolean => {
     );
 };
 
+/** Spinner while Clerk loads or the profile syncs. */
+const ConnectingScreen: React.FC<{ isSyncing: boolean; takingLong: boolean }> = ({ isSyncing, takingLong }) => (
+    <div className="h-screen w-screen flex items-center justify-center bg-background text-foreground font-sans p-6">
+        <div className="text-center max-w-sm">
+            <div className="animate-spin rounded-full h-12 w-12 border-2 border-primary border-t-transparent mx-auto mb-4" />
+            <p className="text-foreground font-medium mb-1">
+                {isSyncing ? "Syncing profile..." : "Connecting to authentication..."}
+            </p>
+            <p className="text-xs text-muted-foreground">Please wait a moment</p>
+            {takingLong && (
+                <div className="mt-6 p-4 bg-card border border-border rounded-xl text-xs space-y-3">
+                    <p className="text-muted-foreground">Taking longer than usual to connect. Please check your internet connection.</p>
+                    <button
+                        onClick={() => window.location.reload()}
+                        className="w-full py-2 px-4 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-primary/90 transition-colors"
+                    >
+                        Retry / Reload
+                    </button>
+                </div>
+            )}
+        </div>
+    </div>
+);
+
+/** Sign-in entry: welcome screen then email form on the phone app, form on the web. */
+const SignedOutScreen: React.FC<{
+    isNative: boolean;
+    showEmailAuth: boolean;
+    setShowEmailAuth: (show: boolean) => void;
+}> = ({ isNative, showEmailAuth, setShowEmailAuth }) => {
+    if (!isNative) return <AuthScreen />;
+    if (showEmailAuth) return <AuthScreen onBack={() => setShowEmailAuth(false)} />;
+    return <WelcomeScreen onContinue={() => setShowEmailAuth(true)} />;
+};
+
 const AppWithAuth: React.FC = () => {
     const { user, person, loading, isSyncing, authError, retryAuth, signOut, isPreview } = useAuth();
     const { isNative } = useNativeOAuth();
@@ -1288,28 +1323,7 @@ const AppWithAuth: React.FC = () => {
     }
 
     if (waitingForAuth) {
-        return (
-            <div className="h-screen w-screen flex items-center justify-center bg-background text-foreground font-sans p-6">
-                <div className="text-center max-w-sm">
-                    <div className="animate-spin rounded-full h-12 w-12 border-2 border-primary border-t-transparent mx-auto mb-4" />
-                    <p className="text-foreground font-medium mb-1">
-                        {isSyncing ? "Syncing profile..." : "Connecting to authentication..."}
-                    </p>
-                    <p className="text-xs text-muted-foreground">Please wait a moment</p>
-                    {takingLong && (
-                        <div className="mt-6 p-4 bg-card border border-border rounded-xl text-xs space-y-3">
-                            <p className="text-muted-foreground">Taking longer than usual to connect. Please check your internet connection.</p>
-                            <button
-                                onClick={() => window.location.reload()}
-                                className="w-full py-2 px-4 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-primary/90 transition-colors"
-                            >
-                                Retry / Reload
-                            </button>
-                        </div>
-                    )}
-                </div>
-            </div>
-        );
+        return <ConnectingScreen isSyncing={isSyncing} takingLong={takingLong} />;
     }
 
     // Saved groups first: sign-in is still finishing in the background.
@@ -1323,17 +1337,13 @@ const AppWithAuth: React.FC = () => {
     }
 
     if (!user) {
-        if (isNative) {
-            if (showEmailAuth) {
-                return <AuthScreen onBack={() => setShowEmailAuth(false)} />;
-            }
-            return (
-                <WelcomeScreen
-                    onContinue={() => setShowEmailAuth(true)}
-                />
-            );
-        }
-        return <AuthScreen />;
+        return (
+            <SignedOutScreen
+                isNative={isNative}
+                showEmailAuth={showEmailAuth}
+                setShowEmailAuth={setShowEmailAuth}
+            />
+        );
     }
 
     return <App />;

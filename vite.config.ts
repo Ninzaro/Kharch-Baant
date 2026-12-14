@@ -22,7 +22,7 @@ function injectNativeSsoClerkKey(publishableKey: string) {
  * Ship Clerk's sign-in script (and its lazy chunks) with the app instead of
  * downloading it from clerk.motamaati.in on every open. The files live in
  * vendor/clerk-js/<version>/ (scripts/update-clerk-js.mjs fetches them from
- * npm); the folder name carries the version so an old cached copy is never
+ * npm; keep its CLERK_JS_VERSION the same as this one); the folder name carries the version so an old cached copy is never
  * reused. Clerk fixes reach users only when this is updated and released.
  */
 const CLERK_JS_VERSION = '5.128.3';
