@@ -35,7 +35,7 @@ function copyClerkJs() {
     closeBundle() {
       const src = path.resolve(__dirname, 'vendor', CLERK_JS_DIR);
       if (!fs.existsSync(path.join(src, 'clerk.browser.js'))) {
-        throw new Error(`Missing vendor/${CLERK_JS_DIR}. Run: node scripts/update-clerk-js.mjs ${CLERK_JS_VERSION}`);
+        throw new Error(`Missing vendor/${CLERK_JS_DIR}. Run: node scripts/update-clerk-js.mjs`);
       }
       const out = path.resolve(__dirname, 'dist', CLERK_JS_DIR);
       fs.mkdirSync(out, { recursive: true });
@@ -154,8 +154,8 @@ export default defineConfig(({ mode }) => {
         // picks up file-based secrets. Never JSON.stringify(undefined) — that
         // breaks define and can blank import.meta.env.* at runtime.
         // Built app loads Clerk from its own files; dev keeps Clerk's CDN.
-        'import.meta.env.VITE_CLERK_JS_URL': JSON.stringify(
-          mode === 'production' ? `/${CLERK_JS_DIR}/clerk.browser.js` : ''
+        'import.meta.env.VITE_CLERK_JS_DIR': JSON.stringify(
+          mode === 'production' ? `/${CLERK_JS_DIR}` : ''
         ),
         'import.meta.env.VITE_CLERK_PUBLISHABLE_KEY': JSON.stringify(
           env.VITE_CLERK_PUBLISHABLE_KEY || process.env.VITE_CLERK_PUBLISHABLE_KEY || ''

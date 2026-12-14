@@ -15,6 +15,7 @@ import { registerNativeDeepLinkListener } from './utils/nativeDeepLinks';
 
 import { ClerkProvider } from '@clerk/clerk-react';
 import ErrorBoundary from './components/ErrorBoundary';
+import { clerkScriptUrl } from './lib/clerkScript';
 
 Sentry.init({
   dsn: 'https://241dafbc0787e2e71906ec5aaff9a3f9@o4511203625795584.ingest.us.sentry.io/4511203644342272',
@@ -64,7 +65,7 @@ if (!rootElement) {
 
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 // Set in production builds (vite.config.ts): Clerk's script ships with the app.
-const CLERK_JS_URL = import.meta.env.VITE_CLERK_JS_URL || undefined;
+const CLERK_JS_URL = clerkScriptUrl(import.meta.env.VITE_CLERK_JS_DIR);
 
 const root = ReactDOM.createRoot(rootElement);
 
