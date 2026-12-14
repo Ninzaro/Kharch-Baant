@@ -839,9 +839,9 @@ const App: React.FC = () => {
                         <div className="flex items-center gap-2">
                             <h1 className="text-lg font-bold text-foreground tracking-tight">SplitFool</h1>
                             {showUpdating && (
-                                <span className="text-xs text-muted-foreground animate-pulse" role="status">
+                                <output className="text-xs text-muted-foreground animate-pulse">
                                     Updating...
-                                </span>
+                                </output>
                             )}
                         </div>
                         <div className="flex items-center gap-2">
@@ -1173,21 +1173,26 @@ import { useNativeOAuth } from './hooks/useNativeOAuth';
 import { isSsoFlowPending } from './utils/nativeDeepLinks';
 import { hideSplashOnce } from './lib/splash';
 
+/** True while the URL is part of a Clerk sign-in round trip. */
+const isSsoCallbackLocation = (): boolean => {
+    if (typeof window === 'undefined') return false;
+    const { pathname, search, hash } = window.location;
+    return (
+        pathname.startsWith('/sso-callback') ||
+        pathname.includes('native-sso') ||
+        search.includes('__clerk_status') ||
+        hash.includes('__clerk_status') ||
+        search.includes('__clerk_created_session') ||
+        isSsoFlowPending()
+    );
+};
+
 const AppWithAuth: React.FC = () => {
     const { user, person, loading, isSyncing, authError, retryAuth, signOut, isPreview } = useAuth();
     const { isNative } = useNativeOAuth();
     const [showEmailAuth, setShowEmailAuth] = useState(false);
     const [takingLong, setTakingLong] = useState(false);
-    const [isSsoCallback, setIsSsoCallback] = useState(() => 
-        typeof window !== 'undefined' && (
-            window.location.pathname.startsWith('/sso-callback') ||
-            window.location.pathname.includes('native-sso') ||
-            window.location.search.includes('__clerk_status') ||
-            window.location.hash.includes('__clerk_status') ||
-            window.location.search.includes('__clerk_created_session') ||
-            isSsoFlowPending()
-        )
-    );
+    const [isSsoCallback, setIsSsoCallback] = useState(isSsoCallbackLocation);
 
     // With saved groups on this device, show them instead of waiting for Clerk.
     const waitingForAuth = (loading && !isPreview) || Boolean(user && isSyncing && !person);
@@ -1254,14 +1259,7 @@ const AppWithAuth: React.FC = () => {
                 localStorage.setItem('pendingInviteToken', token);
                 setInviteInfo({ token });
             }
-            setIsSsoCallback(
-                window.location.pathname.startsWith('/sso-callback') ||
-                window.location.pathname.includes('native-sso') ||
-                window.location.search.includes('__clerk_status') ||
-                window.location.hash.includes('__clerk_status') ||
-                window.location.search.includes('__clerk_created_session') ||
-                isSsoFlowPending()
-            );
+            setIsSsoCallback(isSsoCallbackLocation());
         };
         syncFromLocation();
         window.addEventListener('popstate', syncFromLocation);

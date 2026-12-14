@@ -57,7 +57,7 @@ let tokenWait: Promise<void> | null = null;
 let releaseTokenWait: (() => void) | null = null;
 
 export const holdTokenRequestsUntilSignedIn = (): void => {
-  if (tokenWait) return;
+  if (tokenWait !== null) return;
   tokenWait = new Promise<void>((resolve) => {
     releaseTokenWait = resolve;
   });
@@ -76,7 +76,7 @@ export const setClerkTokenGetter = (getter: ClerkTokenGetter | null): void => {
 };
 
 export const getClerkSupabaseToken = async (opts?: ClerkTokenOpts): Promise<string> => {
-  if (!clerkTokenGetter && tokenWait) {
+  if (!clerkTokenGetter && tokenWait !== null) {
     await Promise.race([tokenWait, new Promise((resolve) => setTimeout(resolve, TOKEN_WAIT_MS))]);
   }
   try {
