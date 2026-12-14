@@ -260,6 +260,7 @@ export type Database = {
           created_by: string
           currency: string
           enable_cute_icons: boolean
+          approve_new_members: boolean
           group_type: string
           id: string
           is_archived: boolean | null
@@ -273,6 +274,7 @@ export type Database = {
           created_by: string
           currency?: string
           enable_cute_icons?: boolean
+          approve_new_members?: boolean
           group_type: string
           id?: string
           is_archived?: boolean | null
@@ -286,6 +288,7 @@ export type Database = {
           created_by?: string
           currency?: string
           enable_cute_icons?: boolean
+          approve_new_members?: boolean
           group_type?: string
           id?: string
           is_archived?: boolean | null
@@ -647,8 +650,20 @@ export type Database = {
       }
       /** Exact-token invite preview (anon + authenticated). Phase B. */
       get_invite_preview: { Args: { p_token: string }; Returns: Json }
-      /** JWT-bound invite accept. Phase B. */
+      /** JWT-bound invite accept. Kept for installed apps; it calls join_group. */
       accept_group_invite: { Args: { p_token: string; p_seat_id?: string | null }; Returns: Json }
+      /** The one way into a group: plain join, owner-made name link, or a request for the owner. */
+      join_group: { Args: { p_token: string; p_name_id?: string | null }; Returns: Json }
+      /** Owner approves or declines a join request. */
+      decide_join_request: { Args: { p_request_id: string; p_approve: boolean }; Returns: Json }
+      /** The caller's own join requests, pending or declined. */
+      my_join_requests: { Args: Record<string, never>; Returns: Json }
+      /** Caller cancels or clears one of their own join requests. */
+      dismiss_join_request: { Args: { p_request_id: string }; Returns: Json }
+      /** Owner switches off every link of the group. */
+      reset_group_links: { Args: { p_group_id: string }; Returns: Json }
+      /** Owner turns "approve new members" on or off. */
+      set_group_join_approval: { Args: { p_group_id: string; p_required: boolean }; Returns: Json }
       /** Owner-only list of pending "that's me" requests for name-only members. */
       list_group_seat_claims: { Args: { p_group_id: string }; Returns: Json }
       /** Turn repeat on for an expense; it becomes the first copy. Returns the series id. */

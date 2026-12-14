@@ -17,7 +17,7 @@ import { SettingsIcon } from './components/icons/Icons';
 import { useAuth } from './contexts/SupabaseAuthContext';
 import { UserMenu } from './components/auth/UserMenu';
 import InvitePage from './components/invite/InvitePage';
-import SeatPickerModal from './components/invite/SeatPickerModal';
+import JoinGroupModal from './components/invite/JoinGroupModal';
 import { RealtimeStatus } from './components/RealtimeStatus';
 
 // Lazy-loaded modals — never needed at startup
@@ -187,12 +187,15 @@ const App: React.FC = () => {
         (selectedGroupTxCount === 0 ||
             Object.values(groupBalances ?? {}).every(b => typeof b === 'number' && Math.abs(b) < 0.01));
     const userSettled = currentUserId && Math.abs((groupBalances?.[currentUserId] ?? 0)) < 0.01;
-    // Open group link with name-only members: ask the joiner which one they are.
-    const [seatPicker, setSeatPicker] = useState<{
+    // The join screen for an invite link. Nothing joins until the joiner chooses.
+    const [joinPrompt, setJoinPrompt] = useState<{
         token: string;
         personId: string;
         groupName: string;
+        ownerName?: string;
         seats: { id: string; name: string }[];
+        seatName?: string;
+        approvalRequired?: boolean;
     } | null>(null);
     const [pendingDeleteTransaction, setPendingDeleteTransaction] = useState<Transaction | null>(null);
     const [isDeletingTransaction, setIsDeletingTransaction] = useState(false);
@@ -289,20 +292,26 @@ const App: React.FC = () => {
                 return;
             }
 
-            // Open link into a group with name-only members: let the joiner say which one
-            // they are, so they don't end up as a duplicate person. Skip if already a member.
+            // Already in the group through a plain link: just open it.
             const alreadyMember = !!validation.group && groups.some(g => g.id === validation.group?.id);
-            if (validation.openSeats?.length && !alreadyMember) {
-                setSeatPicker({
-                    token: inviteToken,
-                    personId,
-                    groupName: validation.group?.name || 'this group',
-                    seats: validation.openSeats,
-                });
+            if (alreadyMember && !validation.seatName) {
+                window.history.replaceState({}, '', '/');
+                window.dispatchEvent(new Event('kb-invite-cleared'));
+                if (validation.group?.id) setSelectedGroupId(validation.group.id);
+                toast.success(`You're already in "${validation.group?.name}".`);
                 return;
             }
 
-            await finishInviteAcceptance(inviteToken, personId);
+            // Every link opens the join screen; nothing joins until the joiner chooses.
+            setJoinPrompt({
+                token: inviteToken,
+                personId,
+                groupName: validation.group?.name || 'this group',
+                ownerName: validation.ownerName,
+                seats: validation.openSeats ?? [],
+                seatName: validation.seatName,
+                approvalRequired: validation.group?.approveNewMembers,
+            });
         } catch (error) {
             console.error('❌ Error handling invite:', error);
             toast.error(`Failed to process invite: ${error.message || error}`);
@@ -320,7 +329,11 @@ const App: React.FC = () => {
 
             if (result.success && result.pending) {
                 window.history.replaceState({}, '', '/');
-                toast.success(`Request sent. You'll see "${result.group?.name || 'the group'}" once the group owner approves.`, { duration: 6000 });
+                const groupLabel = result.group?.name || 'the group';
+                const why = result.pendingReason === 'removed'
+                    ? `You were removed from "${groupLabel}" earlier, so the owner needs to approve you.`
+                    : `Request sent. You'll see "${groupLabel}" once the group owner approves.`;
+                toast.success(why, { duration: 6000 });
             } else if (result.success) {
                 // Clear the invite URL
                 window.history.replaceState({}, '', '/');
@@ -382,6 +395,25 @@ const App: React.FC = () => {
             // Query caches will clear based on person context
         }
     }, [user, person, isSyncing]);
+
+    // Tell a joiner once when the group owner declined their request.
+    useEffect(() => {
+        if (!person?.id || isSyncing) return;
+        let cancelled = false;
+        (async () => {
+            try {
+                const requests = await api.getMyJoinRequests();
+                for (const r of requests) {
+                    if (cancelled || r.status !== 'declined') continue;
+                    toast(`The owner of "${r.groupName}" didn't approve your request to join.`, { duration: 6000 });
+                    await api.dismissJoinRequest(r.id);
+                }
+            } catch (error) {
+                console.warn('Could not check join requests', error);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [person?.id, isSyncing]);
 
     // Listen for group member additions to refresh data
     useEffect(() => {
@@ -969,18 +1001,21 @@ const App: React.FC = () => {
                 </Suspense>
             )}
 
-            {seatPicker && (
-                <SeatPickerModal
+            {joinPrompt && (
+                <JoinGroupModal
                     open
-                    groupName={seatPicker.groupName}
-                    seats={seatPicker.seats}
+                    groupName={joinPrompt.groupName}
+                    ownerName={joinPrompt.ownerName}
+                    seats={joinPrompt.seats}
+                    seatName={joinPrompt.seatName}
+                    approvalRequired={joinPrompt.approvalRequired}
                     onChoose={async (seatId) => {
-                        const { token, personId } = seatPicker;
+                        const { token, personId } = joinPrompt;
                         await finishInviteAcceptance(token, personId, seatId);
-                        setSeatPicker(null);
+                        setJoinPrompt(null);
                     }}
                     onCancel={() => {
-                        setSeatPicker(null);
+                        setJoinPrompt(null);
                         window.history.replaceState({}, '', '/');
                         window.dispatchEvent(new Event('kb-invite-cleared'));
                     }}

@@ -104,6 +104,7 @@ const transformDbGroupToAppGroup = async (dbGroup: DbGroup): Promise<Group> => {
     isArchived: dbGroup.is_archived || false,
     createdBy: dbGroup.created_by || undefined,
     enableCuteIcons: (dbGroup as any).enable_cute_icons ?? true,
+    approveNewMembers: (dbGroup as any).approve_new_members ?? false,
   };
 };
 
@@ -349,6 +350,7 @@ const mapDbGroupRowBasic = (dbGroup: any) => ({
   isArchived: dbGroup.is_archived || false,
   createdBy: dbGroup.created_by || undefined,
   enableCuteIcons: dbGroup.enable_cute_icons ?? true,
+  approveNewMembers: dbGroup.approve_new_members ?? false,
   members: [], // Default empty array - will be populated by full query or transformDbGroupToAppGroup
 });
 
@@ -1005,7 +1007,8 @@ import {
   ValidateInviteResponse,
   AcceptInviteRequest,
   AcceptInviteResponse,
-  SeatClaim
+  SeatClaim,
+  MyJoinRequest,
 } from '../types';
 
 // Helper function to generate secure random invite token
@@ -1053,7 +1056,7 @@ const transformDbEmailInviteToAppEmailInvite = (dbEmailInvite: any): EmailInvite
  * Create a new invite link for a group
  */
 export const createGroupInvite = async (request: CreateInviteRequest & { invitedBy: string }): Promise<CreateInviteResponse> => {
-  const { groupId, emails, maxUses, expiresInDays = 30, invitedBy, forPersonId } = request;
+  const { groupId, emails, maxUses, expiresInDays = 7, invitedBy, forPersonId } = request;
 
   // Check if user has permission to create invite (must be group member)
   const { data: membership } = await supabase
@@ -1190,8 +1193,9 @@ export const validateInvite = async (inviteToken: string): Promise<ValidateInvit
     is_valid?: boolean;
     error?: string;
     invite?: { expires_at?: string | null; max_uses?: number | null; current_uses?: number };
-    group?: { id?: string; name?: string; currency?: string; group_type?: string };
+    group?: { id?: string; name?: string; currency?: string; group_type?: string; approve_new_members?: boolean };
     inviter?: { name?: string } | null;
+    owner_name?: string | null;
     seat_name?: string | null;
     open_seats?: { id?: string; name?: string }[] | null;
   } | null;
@@ -1213,6 +1217,7 @@ export const validateInvite = async (inviteToken: string): Promise<ValidateInvit
     name: String(payload.group.name ?? ''),
     currency: payload.group.currency,
     groupType: payload.group.group_type as GroupType | undefined,
+    approveNewMembers: Boolean(payload.group.approve_new_members),
   };
 
   const inviter = payload.inviter?.name
@@ -1226,6 +1231,7 @@ export const validateInvite = async (inviteToken: string): Promise<ValidateInvit
     invite,
     group,
     inviter,
+    ownerName: payload.owner_name ? String(payload.owner_name) : undefined,
     seatName: payload.seat_name ? String(payload.seat_name) : undefined,
     openSeats: Array.isArray(payload.open_seats)
       ? payload.open_seats
@@ -1236,19 +1242,20 @@ export const validateInvite = async (inviteToken: string): Promise<ValidateInvit
 };
 
 /**
- * Accept an invite via SECURITY DEFINER RPC.
+ * Join a group through its one door, join_group (SECURITY DEFINER).
  * Membership is bound to the JWT subject (not client-supplied personId alone).
+ * Call this only after the joiner confirms on the join screen.
  */
 export const acceptInvite = async (request: AcceptInviteRequest): Promise<AcceptInviteResponse> => {
   const { inviteToken, seatId } = request;
 
-  const { data, error } = await supabase.rpc('accept_group_invite', {
+  const { data, error } = await supabase.rpc('join_group', {
     p_token: inviteToken,
-    ...(seatId ? { p_seat_id: seatId } : {}),
+    ...(seatId ? { p_name_id: seatId } : {}),
   });
 
   if (error) {
-    console.warn('accept_group_invite failed:', error.message);
+    console.warn('join_group failed:', error.message);
     return { success: false, error: error.message || 'Failed to join group' };
   }
 
@@ -1259,6 +1266,7 @@ export const acceptInvite = async (request: AcceptInviteRequest): Promise<Accept
     group_name?: string;
     already_member?: boolean;
     pending?: boolean;
+    reason?: 'name_pick' | 'approval' | 'removed';
   } | null;
 
   if (!payload?.success) {
@@ -1273,6 +1281,7 @@ export const acceptInvite = async (request: AcceptInviteRequest): Promise<Accept
     return {
       success: true,
       pending: true,
+      pendingReason: payload.reason,
       group: payload.group_id
         ? ({ id: payload.group_id, name: payload.group_name || '', members: [] } as Group)
         : undefined,
@@ -1321,8 +1330,9 @@ export const listGroupSeatClaims = async (groupId: string): Promise<SeatClaim[]>
   const rows = parseRpcJson<Array<Record<string, unknown>>>(data) ?? [];
   return rows.map((r) => ({
     id: String(r.id),
-    seatPersonId: String(r.seat_person_id),
-    seatName: String(r.seat_name ?? ''),
+    seatPersonId: r.seat_person_id ? String(r.seat_person_id) : undefined,
+    seatName: r.seat_name ? String(r.seat_name) : undefined,
+    wasRemoved: Boolean(r.was_removed),
     claimantPersonId: String(r.claimant_person_id),
     claimantName: String(r.claimant_name ?? ''),
     claimantEmail: r.claimant_email ? String(r.claimant_email) : undefined,
@@ -1346,9 +1356,48 @@ const runSeatClaimRpc = async (
 export const approveGroupSeatClaim = (claimId: string) =>
   runSeatClaimRpc('approve_group_seat_claim', claimId);
 
-/** Owner declines the request. The joiner is not added. */
+/** Owner declines the request. The joiner is not added and is told. */
 export const rejectGroupSeatClaim = (claimId: string) =>
   runSeatClaimRpc('reject_group_seat_claim', claimId);
+
+/** The signed-in user's own join requests, pending or declined. */
+export const getMyJoinRequests = async (): Promise<MyJoinRequest[]> => {
+  const { data, error } = await supabase.rpc('my_join_requests');
+  if (error) throw error;
+  const rows = parseRpcJson<Array<Record<string, unknown>>>(data) ?? [];
+  return rows.map((r) => ({
+    id: String(r.id),
+    groupId: String(r.group_id),
+    groupName: String(r.group_name ?? ''),
+    status: r.status === 'declined' ? 'declined' : 'pending',
+  }));
+};
+
+/** Cancel one's own request, or clear a declined one once it has been shown. */
+export const dismissJoinRequest = async (requestId: string): Promise<void> => {
+  const { error } = await supabase.rpc('dismiss_join_request', { p_request_id: requestId });
+  if (error) throw error;
+};
+
+const runOwnerRpc = async (
+  fn: 'reset_group_links' | 'set_group_join_approval',
+  args: Record<string, unknown>,
+): Promise<{ success: boolean; error?: string }> => {
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) return { success: false, error: error.message };
+  const payload = parseRpcJson<{ success?: boolean; error?: string }>(data);
+  return payload?.success
+    ? { success: true }
+    : { success: false, error: payload?.error || 'Something went wrong' };
+};
+
+/** Owner switches off every invite link of the group. */
+export const resetGroupLinks = (groupId: string) =>
+  runOwnerRpc('reset_group_links', { p_group_id: groupId });
+
+/** Owner turns "approve new members" on or off. */
+export const setGroupJoinApproval = (groupId: string, required: boolean) =>
+  runOwnerRpc('set_group_join_approval', { p_group_id: groupId, p_required: required });
 
 /**
  * Deactivate an invite

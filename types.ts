@@ -211,6 +211,8 @@ export type Group = {
     createdBy?: string; // people.id of the creator/owner
     isArchived?: boolean;
     enableCuteIcons?: boolean; // Whether to auto-append emojis to transaction descriptions
+    /** Owner approves every new member before they join. */
+    approveNewMembers?: boolean;
 };
 
 export const TAGS = [
@@ -387,7 +389,7 @@ export interface CreateInviteRequest {
     groupId: string;
     emails?: string[]; // Optional: if provided, send email invites
     maxUses?: number | null; // Default: null (unlimited)
-    expiresInDays?: number; // Default: 30
+    expiresInDays?: number; // Default: 7
     /** Unclaimed member whose expenses the accepter keeps. */
     forPersonId?: string;
 }
@@ -409,6 +411,8 @@ export interface InvitePreviewGroup {
     name: string;
     currency?: Currency;
     groupType?: GroupType;
+    /** New members wait for the owner's approval. */
+    approveNewMembers?: boolean;
 }
 
 export interface ValidateInviteResponse {
@@ -417,6 +421,8 @@ export interface ValidateInviteResponse {
     group?: InvitePreviewGroup;
     /** Public preview only — from get_invite_preview RPC. */
     inviter?: { name: string };
+    /** First name of the group owner, shown on the join screen. */
+    ownerName?: string;
     /** First name of the name-only member this invite replaces. */
     seatName?: string;
     /** Open links only: name-only members a joiner can say they are (owner approves). */
@@ -434,18 +440,31 @@ export interface AcceptInviteRequest {
 export interface AcceptInviteResponse {
     success: boolean;
     group?: Group;
-    /** True when the join waits for the group owner to approve a seat request. */
+    /** True when the join waits for the group owner's approval. */
     pending?: boolean;
+    /** Why it waits: a name was picked, the group approves new members, or the joiner was removed earlier. */
+    pendingReason?: 'name_pick' | 'approval' | 'removed';
     error?: string;
 }
 
-/** A joiner's request to take over a name-only member's spot (owner approves). */
+/** A joiner's request to join, or to take over a name-only member's spot (owner approves). */
 export interface SeatClaim {
     id: string;
-    seatPersonId: string;
-    seatName: string;
+    /** Empty for a plain request to join. */
+    seatPersonId?: string;
+    seatName?: string;
+    /** The owner removed this person from the group earlier. */
+    wasRemoved?: boolean;
     claimantPersonId: string;
     claimantName: string;
     claimantEmail?: string;
     createdAt: string;
+}
+
+/** The signed-in user's own join requests, so the app can say when one was declined. */
+export interface MyJoinRequest {
+    id: string;
+    groupId: string;
+    groupName: string;
+    status: 'pending' | 'declined';
 }
