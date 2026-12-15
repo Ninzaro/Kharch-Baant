@@ -4,7 +4,7 @@ import Avatar from './Avatar';
 import { CloseIcon, PlusIcon, ShareIcon, CalendarIcon } from './icons/Icons';
 import MemberInviteModal from './MemberInviteModal';
 import BaseModal from './BaseModal';
-import { createGroupInvite } from '../services/supabaseApiService';
+import { createGroupInvite, resetGroupLinks, setGroupJoinApproval } from '../services/supabaseApiService';
 import toast from 'react-hot-toast';
 
 interface GroupFormModalProps {
@@ -177,11 +177,11 @@ const GroupFormModal: React.FC<GroupFormModalProps> = ({
                 groupId: group.id,
                 invitedBy: currentUserId,
                 maxUses: null, // Unlimited uses
-                expiresInDays: 30 // 30-day expiration
+                expiresInDays: 7
             });
 
             const inviteUrl = inviteResponse.inviteUrl;
-            const message = `🎉 You're invited to join "${group.name}" on SplitFool!\n\nTrack and split expenses together easily. Click the link below to join:\n\n${inviteUrl}\n\n✨ New users can sign up instantly!\n⏰ Link expires in 30 days`;
+            const message = `🎉 You're invited to join "${group.name}" on SplitFool!\n\nTrack and split expenses together easily. Click the link below to join:\n\n${inviteUrl}\n\n✨ New users can sign up instantly!\n⏰ Link expires in 7 days`;
 
             // Show share options modal
             setShareData({ url: inviteUrl, message, groupName: group.name });
@@ -189,6 +189,45 @@ const GroupFormModal: React.FC<GroupFormModalProps> = ({
         } catch (error) {
             console.error('Failed to create invite link:', error);
             toast.error('Failed to create invite link. Please try again.');
+        }
+    };
+
+    const [approveNewMembers, setApproveNewMembers] = useState<boolean>(Boolean(group?.approveNewMembers));
+    const [linkBusy, setLinkBusy] = useState(false);
+    useEffect(() => {
+        setApproveNewMembers(Boolean(group?.approveNewMembers));
+    }, [group?.id, group?.approveNewMembers]);
+
+    const toggleApproval = async () => {
+        if (!group?.id || linkBusy) return;
+        const next = !approveNewMembers;
+        setLinkBusy(true);
+        try {
+            const res = await setGroupJoinApproval(group.id, next);
+            if (!res.success) {
+                toast.error(res.error || 'Could not change this setting.');
+                return;
+            }
+            setApproveNewMembers(next);
+            toast.success(next ? 'New members now wait for your approval.' : 'New members join straight away.');
+        } finally {
+            setLinkBusy(false);
+        }
+    };
+
+    const handleResetLinks = async () => {
+        if (!group?.id || linkBusy) return;
+        if (!window.confirm('Switch off every invite link for this group? People who already joined stay in.')) return;
+        setLinkBusy(true);
+        try {
+            const res = await resetGroupLinks(group.id);
+            if (!res.success) {
+                toast.error(res.error || 'Could not reset the links.');
+                return;
+            }
+            toast.success('Old links no longer work. Share a new one when you need it.');
+        } finally {
+            setLinkBusy(false);
         }
     };
 
@@ -518,6 +557,37 @@ const GroupFormModal: React.FC<GroupFormModalProps> = ({
                                     <ShareIcon className="h-5 w-5" />
                                     <span>Invite with Link</span>
                                 </button>
+                            )}
+                            {group && group.createdBy === currentUserId && (
+                                <div className="space-y-2 bg-overlay/20 p-3 rounded-md">
+                                    <div className="flex items-center justify-between">
+                                        <div>
+                                            <label htmlFor="approve-members-toggle" className="block text-sm font-medium text-muted-foreground">Approve new members</label>
+                                            <p className="text-xs text-muted-foreground">People who open a link wait for your yes</p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            id="approve-members-toggle"
+                                            role="switch"
+                                            aria-checked={approveNewMembers}
+                                            disabled={linkBusy}
+                                            onClick={toggleApproval}
+                                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background disabled:opacity-50 ${approveNewMembers ? 'bg-primary' : 'bg-muted'}`}
+                                        >
+                                            <span
+                                                className={`inline-block h-4 w-4 transform rounded-full bg-primary-foreground transition-transform ${approveNewMembers ? 'translate-x-6' : 'translate-x-1'}`}
+                                            />
+                                        </button>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        disabled={linkBusy}
+                                        onClick={handleResetLinks}
+                                        className="w-full px-3 py-2 text-sm rounded-md bg-secondary text-secondary-foreground hover:bg-secondary/80 disabled:opacity-50"
+                                    >
+                                        Reset invite links
+                                    </button>
+                                </div>
                             )}
                             {group && canManageMembers && currentMembers.some(p => p.isClaimed === false && p.id !== currentUserId) && (
                                 <p className="text-xs text-muted-foreground">

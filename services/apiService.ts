@@ -67,7 +67,15 @@ export {
 } from './supabaseApiService';
 
 // SEAT CLAIMS (owner approves a joiner taking over a name-only member)
-export { listGroupSeatClaims, approveGroupSeatClaim, rejectGroupSeatClaim } from './supabaseApiService';
+export {
+  listGroupSeatClaims,
+  approveGroupSeatClaim,
+  rejectGroupSeatClaim,
+  getMyJoinRequests,
+  dismissJoinRequest,
+  resetGroupLinks,
+  setGroupJoinApproval,
+} from './supabaseApiService';
 
 // MEMBERSHIP HELPERS
 /** Claimed accounts are not inserted. They get a one-use email invite and join on accept. */

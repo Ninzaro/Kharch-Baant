@@ -12,8 +12,8 @@ interface SeatClaimRequestsProps {
 }
 
 /**
- * Group owner's list of "that's me" requests from people who joined through the
- * group's shared link and picked a name-only member.
+ * Group owner's list of join requests: "that's me" picks of a name-only member,
+ * plain requests when the group approves new members, and people removed earlier.
  */
 const SeatClaimRequests: React.FC<SeatClaimRequestsProps> = ({ groupId, isOwner, currentUserId }) => {
   const qc = useQueryClient();
@@ -53,7 +53,11 @@ const SeatClaimRequests: React.FC<SeatClaimRequestsProps> = ({ groupId, isOwner,
             <span className="text-sm text-foreground">
               {c.claimantName}
               {c.claimantEmail ? <span className="text-muted-foreground"> ({c.claimantEmail})</span> : null}
-              {' '}says they are <strong>{c.seatName}</strong>
+              {c.seatName
+                ? <>{' '}says they are <strong>{c.seatName}</strong></>
+                : c.wasRemoved
+                  ? ' was removed earlier and asks to rejoin'
+                  : ' asks to join'}
             </span>
             <span className="flex gap-2">
               <button
