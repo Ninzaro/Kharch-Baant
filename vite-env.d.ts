@@ -6,7 +6,7 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_URL?: string
   readonly VITE_SUPABASE_ANON_KEY?: string
   readonly VITE_CLERK_PUBLISHABLE_KEY?: string
-  readonly VITE_CLERK_JS_URL?: string
+  readonly VITE_CLERK_JS_DIR?: string
   readonly VITE_APP_URL?: string
   readonly REACT_APP_SUPABASE_URL?: string
   readonly REACT_APP_SUPABASE_ANON_KEY?: string

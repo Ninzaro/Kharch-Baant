@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Copies Clerk's prebuilt browser script (clerk.browser.js and its lazy
+ * Copies Clerk's prebuilt browser scripts (clerk.browser.js, the legacy build
+ * clerk.legacy.browser.js for older Android WebViews, and their lazy
  * chunks) from the published npm package into vendor/clerk-js/<version>/,
  * so the app ships it instead of downloading it from Clerk on every open.
  *
@@ -27,7 +28,10 @@ const CLERK_JS_VERSION = '5.128.3';
 const REGISTRY = 'https://registry.npmjs.org/@clerk/clerk-js';
 
 const wanted = (name) =>
-  name === 'clerk.browser.js' || name === 'LICENSE' || /^[\w-]+_clerk\.browser_[0-9a-f]+_[\d.]+\.js$/.test(name);
+  name === 'clerk.browser.js' ||
+  name === 'clerk.legacy.browser.js' ||
+  name === 'LICENSE' ||
+  /^[\w-]+_clerk\.(legacy\.)?browser_[0-9a-f]+_[\d.]+\.js$/.test(name);
 
 /** Minimal reader for the ustar archives npm publishes. */
 function* tarEntries(buf) {
