@@ -78,6 +78,27 @@ export {
 } from './supabaseApiService';
 
 // MEMBERSHIP HELPERS
+/**
+ * Emails a one-use link for a typed name, so the person behind the email takes
+ * that name over when they open it, signed up or not. Only the group owner can
+ * make name links; the email address stays on the invite, never on the person.
+ */
+export const emailNameLink = async (
+  groupId: string,
+  invitedBy: string,
+  personId: string,
+  email: string,
+): Promise<void> => {
+  await supabaseApi.createGroupInvite({
+    groupId,
+    invitedBy,
+    emails: [email.trim().toLowerCase()],
+    forPersonId: personId,
+    maxUses: 1,
+    expiresInDays: 7,
+  });
+};
+
 /** Claimed accounts are not inserted. They get a one-use email invite and join on accept. */
 export const inviteClaimedMember = async (
   groupId: string,

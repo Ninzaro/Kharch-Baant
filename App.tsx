@@ -625,7 +625,7 @@ const App: React.FC = () => {
         }
     };
 
-    const handleSaveGroup = async (groupData: Omit<Group, 'id'>, pendingInvites: { name: string; email: string }[] = []) => {
+    const handleSaveGroup = async (groupData: Omit<Group, 'id'>, pendingInvites: { name: string; email: string; personId?: string }[] = []) => {
         try {
             // Validate currentUserId before proceeding
             if (!currentUserId || currentUserId.trim() === '') {
@@ -644,6 +644,13 @@ const App: React.FC = () => {
                 const newGroup = await api.addGroup(groupData, currentUserId);
                 for (const invite of pendingInvites) {
                     try {
+                        if (invite.personId) {
+                            // Skip a name that was taken off the member list before saving.
+                            if (!groupData.members.includes(invite.personId)) continue;
+                            await api.emailNameLink(newGroup.id, currentUserId, invite.personId, invite.email);
+                            toast.success(`We emailed ${invite.name} a link to join.`);
+                            continue;
+                        }
                         await api.inviteClaimedMember(newGroup.id, currentUserId, invite.email);
                         toast.success(`${invite.name} must accept the email invite before joining.`);
                     } catch (inviteError) {

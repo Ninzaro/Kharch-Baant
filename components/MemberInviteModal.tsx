@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import BaseModal from './BaseModal';
 import { Person } from '../types';
-import { addPersonToGroup, addPerson, findPersonByEmail, inviteClaimedMember } from '../services/apiService';
+import { addPersonToGroup, addPerson, findPersonByEmail, inviteClaimedMember, emailNameLink } from '../services/apiService';
 import toast from 'react-hot-toast';
 
 export interface MemberInviteModalProps {
@@ -10,7 +10,8 @@ export interface MemberInviteModalProps {
   currentUserId?: string;
   existingPeople: Person[];
   onClose(): void;
-  onAdded(person: Person): void;
+  /** linkEmail: in a group not yet saved, email a name link for this person once it is. */
+  onAdded(person: Person, linkEmail?: string): void;
   onQueueInvite?(invite: { name: string; email: string }): void;
 }
 
@@ -99,20 +100,33 @@ const MemberInviteModal: React.FC<MemberInviteModalProps> = ({ open, groupId, cu
         onClose();
         return;
       }
+      const typedEmail = email.trim().toLowerCase();
+      // Someone you don't already know: add them under the typed name and email
+      // them a link for that name. Their email isn't looked up or stored on them.
+      const linkEmail = !matchedPerson && typedEmail ? typedEmail : undefined;
       if (groupId) {
         person = await addPersonToGroup(groupId, {
           name: matchedPerson ? matchedPerson.name : name.trim(),
-          email: email.trim().toLowerCase() || undefined,
+          email: matchedPerson ? typedEmail || undefined : undefined,
         });
+        if (linkEmail && currentUserId) {
+          try {
+            await emailNameLink(groupId, currentUserId, person.id, linkEmail);
+            toast.success(`Added ${person.name}. We emailed them a link to join.`);
+          } catch (linkError) {
+            const reason = linkError instanceof Error ? linkError.message : '';
+            toast.error(`Added ${person.name}, but the email didn't go out. ${reason}`.trim());
+          }
+        }
+        onAdded(person);
       } else {
         person = matchedPerson ?? await addPerson({
           name: name.trim(),
-          email: email.trim().toLowerCase() || undefined,
           avatarUrl: '', // initials until they upload a photo in Settings
           source: 'manual',
         });
+        onAdded(person, linkEmail);
       }
-      onAdded(person);
       onClose();
     } catch (err: any) {
       setError(err.message || 'Failed to add member');
@@ -180,7 +194,7 @@ const MemberInviteModal: React.FC<MemberInviteModalProps> = ({ open, groupId, cu
             </div>
           )}
           {!matchedPerson && email && !lookingUp && email.includes('@') && (
-            <p className="mt-1 text-xs text-muted-foreground">Not found — a new contact will be created.</p>
+            <p className="mt-1 text-xs text-muted-foreground">We'll add them under the name below and email them a link to join.</p>
           )}
         </div>
 
