@@ -10,6 +10,7 @@ import { Spinner } from './ui/spinner';
 import toast from 'react-hot-toast';
 import { offlineSavedMessage } from '../lib/outbox';
 import { buildUpiPayLink, getRememberedUpiId, isValidUpiId, normalizeUpiId, rememberUpiId } from '../utils/upi';
+import { randomId } from '../lib/uuid';
 
 interface SettleUpModalProps {
   open: boolean;
@@ -204,7 +205,7 @@ const SettleUpModal: React.FC<SettleUpModalProps> = ({ open, onClose, groupId, m
       if (!submissionRef.current || submissionRef.current.fingerprint !== fingerprint) {
         submissionRef.current = {
           fingerprint,
-          transactionId: crypto.randomUUID(),
+          transactionId: randomId(),
         };
       }
       const context = {

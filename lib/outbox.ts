@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { Transaction } from '../types';
 import type { SettlementWriteContext } from '../services/supabaseApiService';
+import { randomId } from './uuid';
 
 const KEY = 'kb-outbox-v1';
 /** Set once saved writes from before per-account owners have been handed to an account. */
@@ -192,7 +193,7 @@ export function enqueueWrite(write: MoneyWrite): { persisted: boolean } {
     }
   }
   const rest = items.filter((item) => writeId(item) !== id);
-  return { persisted: save([...kept, ...rest, { ...write, id: crypto.randomUUID(), at: Date.now(), owner }]) };
+  return { persisted: save([...kept, ...rest, { ...write, id: randomId(), at: Date.now(), owner }]) };
 }
 
 export function overlayPendingTransactions(rows: Transaction[]): Transaction[] {
