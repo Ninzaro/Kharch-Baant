@@ -64,11 +64,12 @@ describe('buildInviteEmail', () => {
     const mail = buildInviteEmail({
       ...base,
       inviterName: '<a href="https://phish.example">Bank</a>\r\nBcc: x@y.z',
-      groupName: 'Trip‮',
+      groupName: `Trip${String.fromCodePoint(0x202e)}`,
     }) as any;
     expect(mail.htmlContent).not.toContain('<a href="https://phish.example">');
     expect(mail.htmlContent).toContain('&lt;a href=&quot;');
-    expect(mail.subject).not.toMatch(/[\r\n‮]/);
+    expect(mail.subject).not.toContain(String.fromCodePoint(0x202e));
+    expect(mail.subject).not.toMatch(/[\r\n]/);
   });
 
   it('caps long names', () => {

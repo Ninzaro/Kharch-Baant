@@ -104,7 +104,7 @@ serve(async (req) => {
     } else {
       // Older app builds: find the row from the link's token and the address.
       const token = inviteTokenFromUrl(data.inviteUrl);
-      const email = String(data.inviteeEmail || '').trim().toLowerCase();
+      const email = typeof data.inviteeEmail === 'string' ? data.inviteeEmail.trim().toLowerCase() : '';
       if (token && isValidEmail(email)) {
         const { data: gi } = await db
           .from('group_invites')
@@ -126,7 +126,7 @@ serve(async (req) => {
 
     // Same answer for "no such invite" and "not yours", so ids can't be probed.
     const notFound = () => jsonResponse({ error: 'Invite not found' }, 404, cors);
-    if (!emailInvite || emailInvite.status !== 'pending' || !emailInvite.group_invite_id) {
+    if (emailInvite?.status !== 'pending' || !emailInvite.group_invite_id) {
       return notFound();
     }
 
@@ -141,8 +141,8 @@ serve(async (req) => {
     ]);
 
     // Only the person who created the invite may send it.
-    if (!inviter || inviter.clerk_user_id !== sub) return notFound();
-    if (!groupInvite || !groupInvite.is_active || groupInvite.group_id !== emailInvite.group_id) {
+    if (inviter?.clerk_user_id !== sub) return notFound();
+    if (!groupInvite?.is_active || groupInvite.group_id !== emailInvite.group_id) {
       return notFound();
     }
     if (groupInvite.expires_at && new Date(groupInvite.expires_at).getTime() <= Date.now()) {

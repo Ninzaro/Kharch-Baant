@@ -35,18 +35,32 @@ export function isUuid(value: unknown): value is string {
 }
 
 export function escapeHtml(value: unknown): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  return asText(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }
+
+/** Strings and numbers as text; anything else (objects, null) as ''. */
+function asText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return '';
+}
+
+// Control characters, zero-width marks and bidirectional overrides, written as
+// escapes so the source file itself holds none of them.
+const UNSAFE_CHARS = new RegExp(
+  '[\\u0000-\\u001f\\u007f\\u200b-\\u200f\\u202a-\\u202e\\u2066-\\u2069]',
+  'g',
+);
 
 /** Strip characters that could break a mail header or hide text. */
 function plain(value: unknown, max: number): string {
-  return String(value ?? '')
-    .replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩]/g, ' ')
+  return asText(value)
+    .replace(UNSAFE_CHARS, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, max);
@@ -75,10 +89,13 @@ export function buildInviteEmail(f: InviteEmailFacts): Record<string, unknown> {
   const group = plain(f.groupName, 80) || 'a group';
   const link = `${INVITE_ORIGIN}/invite/${encodeURIComponent(f.token)}`;
   const days = daysLeft(f.expiresAt, f.now);
-  const expiryHtml = days
-    ? `<p style="color:#666;font-size:14px">Invite expires in ${days} day${days === 1 ? '' : 's'}.</p>`
-    : '';
-  const expiryText = days ? ` The invite expires in ${days} day${days === 1 ? '' : 's'}.` : '';
+  let expiryHtml = '';
+  let expiryText = '';
+  if (days) {
+    const unit = days === 1 ? 'day' : 'days';
+    expiryHtml = `<p style="color:#666;font-size:14px">Invite expires in ${days} ${unit}.</p>`;
+    expiryText = ` The invite expires in ${days} ${unit}.`;
+  }
   return {
     sender: { email: f.fromEmail, name: 'SplitFool' },
     to: [{ email: f.to }],
