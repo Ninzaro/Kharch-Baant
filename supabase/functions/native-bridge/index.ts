@@ -57,14 +57,15 @@ function bearerToken(req: Request): string | null {
   return token.length >= 20 ? token : null;
 }
 
-async function tokenFingerprint(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(token)
-  );
-  return Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, '0')
-  ).join('');
+/**
+ * The caller's IP as the edge network reports it, or '' if none is given.
+ * Only used to group attempts for the rate limit, never stored with a user.
+ */
+function clientIp(req: Request): string {
+  const direct = (req.headers.get('cf-connecting-ip') || req.headers.get('x-real-ip') || '').trim();
+  if (direct) return direct.slice(0, 64);
+  const forwarded = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim();
+  return forwarded.slice(0, 64);
 }
 
 function clerkUserIdFromVerified(verified: unknown): string | null {
@@ -116,8 +117,14 @@ serve(async (req) => {
   }
 
   try {
-    const fingerprint = await tokenFingerprint(token);
-    if (!(await rateLimit('native-bridge', fingerprint, 10, 60_000))) {
+    // Every attempt, signed in or not, counts against the caller's IP before
+    // any verification work. A made-up token no longer gets a fresh budget.
+    // With no IP header, all such callers share one larger bucket.
+    const ip = clientIp(req);
+    const ipAllowed = ip
+      ? await rateLimit('native-bridge-ip', ip, 30, 60_000)
+      : await rateLimit('native-bridge-ip', 'unknown', 120, 60_000);
+    if (!ipAllowed) {
       return jsonResponse({ error: 'Rate limit exceeded' }, 429, cors);
     }
 
@@ -144,6 +151,12 @@ serve(async (req) => {
     if (!userId) {
       console.error('Native auth bridge verify failed: missing_sub');
       return jsonResponse({ error: 'Unauthorized' }, 401, cors);
+    }
+
+    // The per-person limit uses the verified user id, so one person can't
+    // mint many sign-in tokens by sending different session tokens.
+    if (!(await rateLimit('native-bridge', userId, 10, 60_000))) {
+      return jsonResponse({ error: 'Rate limit exceeded' }, 429, cors);
     }
 
     const clerk = createClerkClient({
