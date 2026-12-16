@@ -16,6 +16,7 @@ import { updateUserAvatar, updatePerson } from '../services/supabaseApiService';
 import { useAuth } from '../contexts/SupabaseAuthContext';
 import { useUser } from '@clerk/clerk-react';
 import { qk } from '../services/queries';
+import { deleteAccountInOrder } from '../lib/deleteAccount';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -160,29 +161,17 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
       return;
     }
 
-    try {
-      await clerkUser.delete();
-    } catch (clerkErr) {
-      console.error('Clerk user.delete failed:', clerkErr);
-      toast.error('Could not delete your account. Nothing was changed.');
+    const outcome = await deleteAccountInOrder({
+      anonymizeProfile: () => api.anonymizeMyAccount(),
+      deleteSignIn: () => clerkUser.delete(),
+    });
+    if (!outcome.ok) {
+      toast.error(outcome.message);
       return;
     }
-
-    try {
-      const result = await api.anonymizeMyAccount();
-      if (!result.success) {
-        toast.error(result.error || 'Your account was deleted, but app data could not be anonymized. Contact support.');
-        setIsDeleteAccountModalOpen(false);
-        await signOut();
-        return;
-      }
-      toast.success('Your account has been deleted and your app profile anonymized.');
-      setIsDeleteAccountModalOpen(false);
-      await signOut();
-    } catch (err) {
-      console.error(err);
-      toast.error('Account deletion failed. Please try again.');
-    }
+    toast.success('Your account has been deleted and your app profile anonymized.');
+    setIsDeleteAccountModalOpen(false);
+    await signOut();
   };
 
   return (
