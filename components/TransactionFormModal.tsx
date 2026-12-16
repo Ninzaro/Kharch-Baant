@@ -12,6 +12,7 @@ import { evaluateAmountExpression, isAmountExpression } from '../utils/amountExp
 import { materializeSplit } from '../utils/calculations';
 import { ButtonGroup, ButtonGroupItem } from './ui/button-group';
 import { Spinner } from './ui/spinner';
+import { randomId } from '../lib/uuid';
 
 // --- Types & Constants ---
 
@@ -474,7 +475,7 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
         if (!submissionRef.current || submissionRef.current.fingerprint !== fingerprint) {
             submissionRef.current = {
                 fingerprint,
-                transactionId: crypto.randomUUID(),
+                transactionId: randomId(),
             };
         }
 

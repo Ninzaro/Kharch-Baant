@@ -68,6 +68,7 @@ import * as emailService from './emailService';
 import { assertExactMoneyFields, isCentExact, toMinorUnits } from '../utils/money';
 import { postgrestTimestamptz } from '../utils/timestamptz';
 import { storedTransactionMatchesUpdate } from '../lib/expenseMatch';
+import { randomId } from '../lib/uuid';
 
 const stableJsonStringify = (value: unknown): string => {
   if (Array.isArray(value)) {
@@ -480,7 +481,7 @@ export const getTransactions = async (personId?: string): Promise<Transaction[]>
 export const addTransaction = async (
   groupId: string,
   transactionData: Omit<Transaction, 'id' | 'groupId'>,
-  transactionId: string = crypto.randomUUID(),
+  transactionId: string = randomId(),
 ): Promise<Transaction> => {
   const { amount, payers } = assertExactMoneyFields(transactionData.amount, transactionData.payers);
   if (!(amount > 0)) {
