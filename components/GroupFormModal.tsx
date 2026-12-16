@@ -10,7 +10,7 @@ import toast from 'react-hot-toast';
 interface GroupFormModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onSave: (group: Omit<Group, 'id'>, pendingInvites?: { name: string; email: string }[]) => void;
+    onSave: (group: Omit<Group, 'id'>, pendingInvites?: { name: string; email: string; personId?: string }[]) => void;
     group: Group | null;
     allPeople: Person[];
     currentUserId: string;
@@ -49,7 +49,7 @@ const GroupFormModal: React.FC<GroupFormModalProps> = ({
     const [tripStartDate, setTripStartDate] = useState('');
     const [tripEndDate, setTripEndDate] = useState('');
     const [enableCuteIcons, setEnableCuteIcons] = useState(true);
-    const [pendingInvites, setPendingInvites] = useState<{ name: string; email: string }[]>([]);
+    const [pendingInvites, setPendingInvites] = useState<{ name: string; email: string; personId?: string }[]>([]);
     const [connectSeat, setConnectSeat] = useState<Person | null>(null);
     const [connectEmail, setConnectEmail] = useState('');
     const [connectUrl, setConnectUrl] = useState<string | null>(null);
@@ -501,7 +501,7 @@ const GroupFormModal: React.FC<GroupFormModalProps> = ({
 
                         {/* Current Members List */}
                         <div className="space-y-2">
-                            {pendingInvites.map(invite => (
+                            {pendingInvites.filter(invite => !invite.personId).map(invite => (
                                 <div key={invite.email} className="flex items-center justify-between bg-muted p-2 rounded-md">
                                     <div className="min-w-0">
                                         <span className="font-medium">{invite.name}</span>
@@ -640,7 +640,12 @@ const GroupFormModal: React.FC<GroupFormModalProps> = ({
                     setPendingInvites(prev => prev.some(item => item.email === invite.email) ? prev : [...prev, invite]);
                     setShowAddMemberModal(false);
                 }}
-                onAdded={(person) => {
+                onAdded={(person, linkEmail) => {
+                    if (linkEmail) {
+                        setPendingInvites(prev => prev.some(item => item.email === linkEmail)
+                            ? prev
+                            : [...prev, { name: person.name, email: linkEmail, personId: person.id }]);
+                    }
                     setLocalPeople(prev => [...prev, person]);
                     setMembers(prev => prev.includes(person.id) ? prev : [...prev, person.id]);
                     setShowAddMemberModal(false);
