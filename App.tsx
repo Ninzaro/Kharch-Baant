@@ -1209,6 +1209,8 @@ const App: React.FC = () => {
 // Show sign-in screen when not authenticated
 import { App as CapacitorApp } from '@capacitor/app';
 import AuthScreen from './components/auth/AuthScreen';
+import AgeGate from './components/auth/AgeGate';
+import { readAgeCheck } from './utils/ageCheck';
 import WelcomeScreen from './components/auth/WelcomeScreen';
 import SsoFinish from './components/auth/SsoFinish';
 import { useNativeOAuth } from './hooks/useNativeOAuth';
@@ -1366,6 +1368,11 @@ const AppWithAuth: React.FC = () => {
 
     if (waitingForAuth) {
         return <ConnectingScreen isSyncing={isSyncing} takingLong={takingLong} />;
+    }
+
+    // Every account answers the age question once before using the app.
+    if (user && readAgeCheck(user.unsafeMetadata) !== 'passed') {
+        return <AgeGate onSignOut={signOut} />;
     }
 
     // Saved groups first: sign-in is still finishing in the background.
