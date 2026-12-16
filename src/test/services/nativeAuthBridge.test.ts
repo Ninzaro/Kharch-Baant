@@ -39,6 +39,7 @@ import {
   completeNativeGoogleSignUp,
   clearNativeClerkSession,
   consumeSignInTicket,
+  finishPendingNativeSignOut,
   isAndroidNativeApp,
   nativeBridgeUrl,
 } from '../../../services/nativeAuthBridge';
@@ -46,6 +47,7 @@ import {
 describe('nativeAuthBridge', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     vi.mocked(Capacitor.isNativePlatform).mockReturnValue(false);
     vi.mocked(Capacitor.getPlatform).mockReturnValue('web');
   });
@@ -72,6 +74,23 @@ describe('nativeAuthBridge', () => {
     await clearNativeClerkSession();
 
     expect(ClerkNativeAuth.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a failed native sign-out before the next sign-in, and only then', async () => {
+    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+    vi.mocked(Capacitor.getPlatform).mockReturnValue('android');
+    vi.mocked(ClerkNativeAuth.signOut).mockRejectedValueOnce(new Error('bridge down'));
+
+    await expect(clearNativeClerkSession()).rejects.toThrow('bridge down');
+    expect(localStorage.getItem('kb-native-signout-pending')).toBe('1');
+
+    vi.mocked(ClerkNativeAuth.signOut).mockResolvedValue(undefined);
+    await finishPendingNativeSignOut();
+    expect(ClerkNativeAuth.signOut).toHaveBeenCalledTimes(2);
+    expect(localStorage.getItem('kb-native-signout-pending')).toBeNull();
+
+    await finishPendingNativeSignOut();
+    expect(ClerkNativeAuth.signOut).toHaveBeenCalledTimes(2);
   });
 
   it('builds the existing Supabase Edge Function URL', () => {

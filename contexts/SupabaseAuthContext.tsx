@@ -20,6 +20,7 @@ import { queryClient } from '../lib/queryClient';
 import { useAppStore } from '../store/appStore';
 import { Person } from '../types';
 import { clearNativeClerkSession } from '../services/nativeAuthBridge';
+import { pendingCount, setOutboxOwner } from '../lib/outbox';
 
 /**
  * Clerk JWTs default to a 60s TTL. We re-push the token into Supabase Realtime
@@ -130,7 +131,18 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
   }, [preview, user, isUserLoaded, endPreview]);
 
+  // Offline changes belong to the account that made them. A new account on
+  // this phone never sees or sends them; the same account picks them up again.
+  useEffect(() => {
+    if (!isUserLoaded) return;
+    const changed = setOutboxOwner(user?.id ?? null);
+    if (changed && user && pendingCount() > 0) {
+      void import('../lib/resumeSync').then(({ resumeAfterBackground }) => resumeAfterBackground());
+    }
+  }, [isUserLoaded, user]);
+
   const clearSignedOutClientState = useCallback(() => {
+    setOutboxOwner(null);
     queryClient.clear();
     localStorage.removeItem('pendingInviteToken');
     clearCachedPerson();

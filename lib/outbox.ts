@@ -3,6 +3,8 @@ import type { Transaction } from '../types';
 import type { SettlementWriteContext } from '../services/supabaseApiService';
 
 const KEY = 'kb-outbox-v1';
+/** Set once saved writes from before per-account owners have been handed to an account. */
+const OWNED_KEY = 'kb-outbox-owned-v2';
 const MAX = 200;
 const TIMEOUT_MS = 20_000;
 
@@ -34,10 +36,12 @@ export type MoneyWrite =
       context: SettlementWriteContext;
     };
 
-type StoredWrite = MoneyWrite & { id: string; at: number };
+/** owner: the Clerk user id of the account that made the change on this device. */
+type StoredWrite = MoneyWrite & { id: string; at: number; owner?: string };
 
 let sessionOnly = false;
 let memory: StoredWrite[] | null = null;
+let owner: string | null = null;
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -63,6 +67,43 @@ function load(): StoredWrite[] {
   }
 }
 
+/** The signed-in account's saved writes. Other accounts' writes stay put and unseen. */
+function mine(): StoredWrite[] {
+  if (!owner) return [];
+  return load().filter((item) => item.owner === owner);
+}
+
+function others(): StoredWrite[] {
+  return load().filter((item) => !owner || item.owner !== owner);
+}
+
+/**
+ * Ties saved offline changes to the signed-in account (null when signed out).
+ * Only that account sees and syncs them, so on a shared phone the next person
+ * never sends the last person's changes. Returns true when the account changed.
+ */
+export function setOutboxOwner(next: string | null): boolean {
+  if (owner === next) return false;
+  owner = next;
+  if (next) adoptUnownedWrites(next);
+  notify();
+  return true;
+}
+
+/** Writes saved before this release had no owner: hand them, once, to the first account to sign in. */
+function adoptUnownedWrites(next: string): void {
+  try {
+    if (localStorage.getItem(OWNED_KEY)) return;
+    localStorage.setItem(OWNED_KEY, '1');
+  } catch {
+    return;
+  }
+  const items = load();
+  if (items.some((item) => !item.owner)) {
+    save(items.map((item) => (item.owner ? item : { ...item, owner: next })));
+  }
+}
+
 function save(items: StoredWrite[]): boolean {
   const next = items.slice(-MAX);
   memory = next;
@@ -84,11 +125,11 @@ export function outboxKeepsAfterRestart(): boolean {
 }
 
 export function pendingCount(): number {
-  return load().length;
+  return mine().length;
 }
 
 export function listWrites(): MoneyWrite[] {
-  return load().map(({ at: _at, id: _id, ...write }) => write);
+  return mine().map(({ at: _at, id: _id, owner: _owner, ...write }) => write);
 }
 
 /** A failed request that never reached a definite server answer. */
@@ -131,30 +172,32 @@ function writeId(write: MoneyWrite): string {
 }
 
 export function enqueueWrite(write: MoneyWrite): { persisted: boolean } {
-  const items = load();
+  if (!owner) return { persisted: false };
+  const kept = others();
+  const items = mine();
   const id = writeId(write);
   if (write.kind === 'delete' && items.some((item) => item.kind === 'add' && item.transactionId === id)) {
-    return { persisted: save(items.filter((item) => writeId(item) !== id)) };
+    return { persisted: save([...kept, ...items.filter((item) => writeId(item) !== id)]) };
   }
   if (write.kind === 'update') {
     const add = items.find((item) => item.kind === 'add' && item.transactionId === id);
     if (add && add.kind === 'add') {
       return {
-        persisted: save(items.map((item) => (
+        persisted: save([...kept, ...items.map((item) => (
           item.kind === 'add' && item.transactionId === id
             ? { ...item, transaction: { ...item.transaction, ...write.patch } }
             : item
-        ))),
+        ))]),
       };
     }
   }
   const rest = items.filter((item) => writeId(item) !== id);
-  return { persisted: save([...rest, { ...write, id: crypto.randomUUID(), at: Date.now() }]) };
+  return { persisted: save([...kept, ...rest, { ...write, id: crypto.randomUUID(), at: Date.now(), owner }]) };
 }
 
 export function overlayPendingTransactions(rows: Transaction[]): Transaction[] {
   let next = rows.slice();
-  for (const write of load()) {
+  for (const write of mine()) {
     if (write.kind === 'delete') {
       next = next.filter((row) => row.id !== write.transactionId);
       continue;
@@ -209,8 +252,11 @@ function isEditConflict(error: unknown): boolean {
 }
 
 export async function flushOutbox(handlers: FlushHandlers): Promise<void> {
-  const items = load();
+  const account = owner;
+  const items = mine();
   for (const item of items) {
+    // Stop if the account changed mid-sync: the rest belong to whoever made them.
+    if (!account || owner !== account) return;
     if (item.kind === 'update' && item.blocked) continue;
     try {
       if (item.kind === 'add') await handlers.add(item);
@@ -244,12 +290,14 @@ export async function flushOutbox(handlers: FlushHandlers): Promise<void> {
   }
 }
 
-/** Test helper. */
-export function resetOutboxForTests(): void {
+/** Test helper. Tests act as one signed-in account unless they pass another. */
+export function resetOutboxForTests(account: string | null = 'test-user'): void {
   sessionOnly = false;
   memory = [];
+  owner = account;
   try {
     localStorage.removeItem(KEY);
+    localStorage.setItem(OWNED_KEY, '1');
   } catch {
     sessionOnly = true;
   }

@@ -7,9 +7,42 @@ export function isAndroidNativeApp(): boolean {
 }
 
 /** Clears clerk-android's persisted session without affecting web clients. */
+/** Set while a native sign-out has not gone through, so it is tried again. */
+const NATIVE_SIGN_OUT_PENDING = 'kb-native-signout-pending';
+
 export async function clearNativeClerkSession(): Promise<void> {
   if (!isAndroidNativeApp()) return;
+  try {
+    localStorage.setItem(NATIVE_SIGN_OUT_PENDING, '1');
+  } catch {
+    // Storage blocked: the sign-out below still runs.
+  }
   await ClerkNativeAuth.signOut();
+  try {
+    localStorage.removeItem(NATIVE_SIGN_OUT_PENDING);
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+/**
+ * Finishes a sign-out that failed earlier, before the next native sign-in, so
+ * on a shared phone the next person never lands in the last person's account.
+ */
+export async function finishPendingNativeSignOut(): Promise<void> {
+  if (!isAndroidNativeApp()) return;
+  let pending = false;
+  try {
+    pending = localStorage.getItem(NATIVE_SIGN_OUT_PENDING) === '1';
+  } catch {
+    pending = false;
+  }
+  if (!pending) return;
+  try {
+    await clearNativeClerkSession();
+  } catch (error) {
+    console.error('Native Clerk sign-out retry failed:', error);
+  }
 }
 
 export function nativeBridgeUrl(supabaseUrl: string): string {
@@ -98,6 +131,7 @@ export async function completeNativeGoogleSignIn(params: {
     throw new Error('Missing VITE_CLERK_PUBLISHABLE_KEY.');
   }
 
+  await finishPendingNativeSignOut();
   const { token: nativeSessionToken } = await ClerkNativeAuth.signInWithGoogle({
     publishableKey,
   });
@@ -130,6 +164,7 @@ export async function completeNativeGoogleSignUp(params: {
     throw new Error('Missing VITE_CLERK_PUBLISHABLE_KEY.');
   }
 
+  await finishPendingNativeSignOut();
   const { token: nativeSessionToken } = await ClerkNativeAuth.signUpWithGoogle({
     publishableKey,
   });
