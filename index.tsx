@@ -34,8 +34,8 @@ Sentry.init({
   beforeSendTransaction: (event) => scrubDeep(event),
   beforeBreadcrumb: (breadcrumb) => scrubDeep(breadcrumb),
   tracesSampleRate: 0.2,       // 20% of transactions for performance monitoring
-  replaysSessionSampleRate: 0.1, // 10% of sessions
-  replaysOnErrorSampleRate: 1.0, // 100% of sessions with errors
+  replaysSessionSampleRate: 0, // no recording during normal use (no consent prompt)
+  replaysOnErrorSampleRate: 1.0, // only the moments around an error, with all text, inputs and media masked
   sendDefaultPii: false,
   environment: import.meta.env.MODE,
   enabled: import.meta.env.PROD, // only send events in production builds
