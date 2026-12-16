@@ -4,6 +4,7 @@ import { Transaction, Person, Currency, Tag } from '../types';
 import GroupStatsPanel from './GroupStatsPanel';
 import MonthlySpending from './MonthlySpending';
 import { groupSpreadsheetCsv, spreadsheetFileName } from '../utils/groupSpreadsheet';
+import { formatCurrencySafe } from '../utils/money';
 
 interface GroupSummaryModalProps {
     isOpen: boolean;
@@ -43,7 +44,7 @@ const GroupSummaryModal: React.FC<GroupSummaryModalProps> = ({ isOpen, onClose, 
     const [isSharing, setIsSharing] = useState(false);
 
     const formatCurrency = (amount: number) => {
-        return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency }).format(amount);
+        return formatCurrencySafe(amount, currency, {}, 'en-US');
     };
 
     // Calculate Totals

@@ -3,7 +3,7 @@ import BaseModal from './BaseModal';
 import { Person, Transaction, PaymentSource } from '../types';
 import { settleUp } from '../services/apiService';
 import { calculateGroupBalances, simplifyGroupDebts } from '../utils/calculations';
-import { toMinorUnits } from '../utils/money';
+import { toMinorUnits, formatCurrencySafe } from '../utils/money';
 import { ArrowRightIcon, ChevronDownIcon, CalendarIcon } from './icons/Icons';
 import { ButtonGroup, ButtonGroupItem } from './ui/button-group';
 import { Spinner } from './ui/spinner';
@@ -150,7 +150,7 @@ const SettleUpModal: React.FC<SettleUpModalProps> = ({ open, onClose, groupId, m
   }, [baseBalances, liveBalances, payerId, receiverId, amountNumber, isEditing]);
 
   const format = (v: number) => {
-    return new Intl.NumberFormat('en-IN', { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(v);
+    return formatCurrencySafe(v, currency, { minimumFractionDigits: 0, maximumFractionDigits: 2 }, 'en-IN');
   };
 
   // UPI: for new INR settlements. The payer types the receiver's UPI ID here;

@@ -79,3 +79,15 @@ describe('balances in whole paise', () => {
     expect(m.get('B')).toBe(333.33)
   })
 })
+
+describe('splitMinorUnits with bad weights from old rows', () => {
+  it('splits by a huge share weight instead of throwing', () => {
+    const out = splitMinorUnits(10000, [1e21, 1e21])
+    expect(out).toEqual([5000, 5000])
+  })
+
+  it('treats NaN or text weights as nothing instead of throwing', () => {
+    const out = splitMinorUnits(10000, [NaN, 1, 'NaN' as unknown as number])
+    expect(out).toEqual([0, 10000, 0])
+  })
+})

@@ -13,6 +13,24 @@ export function formatMoney(amount: number, currency: string): string {
   }
 }
 
+/**
+ * Format with the group's currency, or fall back to "CODE 12.34" when the code
+ * isn't one the browser knows, so one bad group can't crash the screen.
+ */
+export function formatCurrencySafe(
+  amount: number,
+  currency: string,
+  options: Intl.NumberFormatOptions = {},
+  locale?: string,
+): string {
+  try {
+    return new Intl.NumberFormat(locale, { ...options, style: 'currency', currency }).format(amount);
+  } catch {
+    const digits = options.maximumFractionDigits ?? 2;
+    return `${currency} ${Number.isFinite(amount) ? amount.toFixed(digits) : '0'}`;
+  }
+}
+
 /** Half-up to 2 decimal places via string exponent (not n * 100). */
 export function roundToCents(n: number): number {
   if (!Number.isFinite(n)) return n;
