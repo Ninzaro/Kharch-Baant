@@ -4,6 +4,7 @@ import { Transaction, Person, Currency } from '../types';
 import Avatar from './Avatar';
 import { calculateGroupBalances, simplifyGroupDebts, SimplifiedTransfer } from '../utils/calculations';
 import { groupBalancesMessage, reminderMessage, whatsappShareUrl } from '../utils/whatsappReminder';
+import { formatCurrencySafe } from '../utils/money';
 
 interface MemberBalancesProps {
     transactions: Transaction[];
@@ -35,7 +36,7 @@ const MemberBalances: React.FC<MemberBalancesProps> = ({ transactions, people, c
     const pairTransfers = useMemo(() => simplifyGroupDebts(balances), [balances]);
 
     const formatCurrency = (amount: number) => {
-        return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency }).format(amount);
+        return formatCurrencySafe(amount, currency, {}, 'en-US');
     };
 
     return (

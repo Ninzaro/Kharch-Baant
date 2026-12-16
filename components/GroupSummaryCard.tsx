@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Group, Transaction, Person, GROUP_TYPES } from '../types';
 import Avatar from './Avatar';
 import { calculateGroupBalances } from '../utils/calculations';
+import { formatCurrencySafe } from '../utils/money';
 
 interface GroupSummaryCardProps {
     group: Group;
@@ -19,7 +20,7 @@ const GroupSummaryCard: React.FC<GroupSummaryCardProps> = ({ group, transactions
     }, [transactions, currentUserId]);
 
     const formatCurrency = (amount: number) => {
-        return new Intl.NumberFormat('en-US', { style: 'currency', currency: group.currency, signDisplay: 'auto' }).format(amount);
+        return formatCurrencySafe(amount, group.currency, { signDisplay: 'auto' }, 'en-US');
     };
     
     // Safety check: ensure group.members exists and is an array

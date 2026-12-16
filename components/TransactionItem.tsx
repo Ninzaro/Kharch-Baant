@@ -2,6 +2,7 @@ import React from 'react';
 import { Transaction, Person, Currency } from '../types';
 import { EditIcon, DeleteIcon } from './icons/Icons';
 import { ButtonGroup, ButtonGroupItem } from './ui/button-group';
+import { formatCurrencySafe } from '../utils/money';
 
 interface TransactionItemProps {
     transaction: Transaction;
@@ -28,7 +29,7 @@ const TransactionItem: React.FC<TransactionItemProps> = ({ transaction, peopleMa
     const { month, day } = formatDate(transaction.date);
 
     const formatCurrency = (amount: number) => {
-        return new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
+        return formatCurrencySafe(amount, currency, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, 'en-IN');
     };
 
     // Clean up description for display

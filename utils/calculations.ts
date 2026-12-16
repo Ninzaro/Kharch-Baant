@@ -92,6 +92,13 @@ export function validateSplit(mode: SplitMode, amount: number, participants: Spl
  * what Postgres stores, so both sides split from the same weights.
  */
 function toScaledBigInt(n: number): { numerator: bigint; digits: number } {
+    // Old rows or API writes can hold text, NaN or huge weights. Treat what
+    // isn't a finite number as 0, and take whole numbers past 1e21 (which JS
+    // prints in exponent form) straight into BigInt, so the screen still draws.
+    const value = typeof n === 'number' ? n : Number(n);
+    if (!Number.isFinite(value)) return { numerator: 0n, digits: 0 };
+    if (Math.abs(value) >= 1e21) return { numerator: BigInt(value), digits: 0 };
+    n = value;
     let text = String(n);
     if (/e/i.test(text)) text = n.toFixed(20).replace(/0+$/, '').replace(/\.$/, '');
     const negative = text.startsWith('-');

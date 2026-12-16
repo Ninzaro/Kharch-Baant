@@ -207,6 +207,7 @@ ALTER TABLE payment_sources ENABLE ROW LEVEL SECURITY;
 --   20261211101522_single_use_seat_links.sql
 --   20261214074131_one_join_door.sql
 --   20261216054142_private_email_lookup.sql
+--   20261216060000_ledger_checks.sql
 -- Fresh installs: run those migrations after this schema file.
 
 -- R-20 containment: clients create people only through RPCs.
