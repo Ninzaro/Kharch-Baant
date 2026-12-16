@@ -12,6 +12,12 @@ import { getClerkSupabaseToken, supabase } from '../lib/supabase';
 // ============================================================================
 
 export interface GroupInviteEmailData {
+  /**
+   * Which saved invite to mail. The server reads the address, names, link and
+   * expiry from the database; the fields below are only for the server copy
+   * that was live before this change and can go once it is replaced.
+   */
+  emailInviteId: string;
   inviteeEmail: string;
   inviterName: string;
   groupName: string;

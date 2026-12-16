@@ -1142,6 +1142,7 @@ export const createGroupInvite = async (request: CreateInviteRequest & { invited
         if (emailError) throw emailError;
 
         const sent = await emailService.sendGroupInviteEmail({
+          emailInviteId: emailInviteData.id,
           inviteeEmail: email,
           inviterName,
           groupName,
