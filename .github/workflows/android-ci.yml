@@ -69,7 +69,7 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
           packages: platform-tools
 
@@ -103,18 +103,50 @@ jobs:
 
       # 9. Publish to Google Play internal testing (only on push to main).
       # Google's Publishing API often returns "The service is currently unavailable"
-      # (HTTP 503) for a minute or two — retry instead of failing the whole job.
-      - name: Upload to Google Play (Internal Testing)
+      # (HTTP 503) for a minute or two, so try up to three times, 45 seconds apart.
+      # Third-party actions are pinned to a full commit so a moved tag can't
+      # change what runs with the Play service account key.
+      - name: Upload to Google Play (attempt 1)
+        id: play1
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: Wandalen/wretry.action@v3.8.0
+        continue-on-error: true
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
-          action: r0adkll/upload-google-play@v1.1.5
-          attempt_limit: 4
-          attempt_delay: 45000
-          with: |
-            serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-            packageName: com.kharchbaant.app
-            releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
-            tracks: internal
-            status: completed
-            whatsNewDirectory: distribution/whatsnew
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.kharchbaant.app
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          tracks: internal
+          status: completed
+          whatsNewDirectory: distribution/whatsnew
+
+      - name: Wait before retrying
+        if: steps.play1.outcome == 'failure'
+        run: sleep 45
+
+      - name: Upload to Google Play (attempt 2)
+        id: play2
+        if: steps.play1.outcome == 'failure'
+        continue-on-error: true
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.kharchbaant.app
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          tracks: internal
+          status: completed
+          whatsNewDirectory: distribution/whatsnew
+
+      - name: Wait before last try
+        if: steps.play2.outcome == 'failure'
+        run: sleep 45
+
+      - name: Upload to Google Play (attempt 3)
+        if: steps.play2.outcome == 'failure'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.kharchbaant.app
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          tracks: internal
+          status: completed
+          whatsNewDirectory: distribution/whatsnew

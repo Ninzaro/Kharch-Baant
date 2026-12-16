@@ -71,6 +71,11 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
     const file = e.target.files?.[0];
     if (!file || !currentUserId) return;
 
+    if (!/^image\/(png|jpe?g|webp|gif)$/i.test(file.type)) {
+      toast.error('Please use a JPG, PNG, WebP or GIF image.');
+      return;
+    }
+
     if (file.size > 100 * 1024) { // 100KB limit
       toast.error('Image too large. Please use an image under 100KB.');
       return;
@@ -203,7 +208,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                       type="file"
                       ref={fileInputRef}
                       className="hidden"
-                      accept="image/*"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
                       onChange={handleFileChange}
                     />
                     <button
