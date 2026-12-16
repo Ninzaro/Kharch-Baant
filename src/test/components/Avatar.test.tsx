@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import Avatar, { getInitials, isStockAvatarUrl } from '../../../components/Avatar'
+import Avatar, { getInitials, isStockAvatarUrl, isSafeAvatarUrl } from '../../../components/Avatar'
 
 describe('getInitials', () => {
   it('uses first and last name letters', () => {
@@ -28,6 +28,23 @@ describe('isStockAvatarUrl', () => {
     expect(isStockAvatarUrl('https://cdn.example.com/me.jpg')).toBe(false)
     expect(isStockAvatarUrl('')).toBe(false)
     expect(isStockAvatarUrl(null)).toBe(false)
+  })
+})
+
+describe('isSafeAvatarUrl', () => {
+  it('accepts uploaded photo data URLs', () => {
+    expect(isSafeAvatarUrl('data:image/png;base64,abc')).toBe(true)
+    expect(isSafeAvatarUrl('data:image/jpeg;base64,/9j/4AA')).toBe(true)
+    expect(isSafeAvatarUrl('data:image/webp;base64,abc')).toBe(true)
+  })
+
+  it('refuses remote links and other data types', () => {
+    expect(isSafeAvatarUrl('https://cdn.example.com/me.jpg')).toBe(false)
+    expect(isSafeAvatarUrl('//cdn.example.com/me.jpg')).toBe(false)
+    expect(isSafeAvatarUrl('data:image/svg+xml;base64,abc')).toBe(false)
+    expect(isSafeAvatarUrl('data:text/html;base64,abc')).toBe(false)
+    expect(isSafeAvatarUrl('')).toBe(false)
+    expect(isSafeAvatarUrl(null)).toBe(false)
   })
 })
 
@@ -66,12 +83,26 @@ describe('Avatar', () => {
     expect(img).toHaveClass('object-cover')
   })
 
+  it('shows initials, not a remote image, for a link to another site', () => {
+    render(
+      <Avatar
+        id="p5"
+        name="Eve Tracker"
+        avatarUrl="https://tracker.example.com/pixel.gif"
+        size="md"
+      />
+    )
+    const shell = screen.getByTitle('Eve Tracker')
+    expect(shell.querySelector('img')).toBeNull()
+    expect(shell).toHaveTextContent('ET')
+  })
+
   it('falls back to initials when image fails to load', () => {
     render(
       <Avatar
         id="p4"
         name="Cara Diaz"
-        avatarUrl="https://cdn.example.com/broken.jpg"
+        avatarUrl="data:image/jpeg;base64,broken"
         size="xs"
       />
     )

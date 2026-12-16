@@ -74,6 +74,15 @@ const sizeBoxMap: Record<NonNullable<AvatarProps['size']>, string> = {
     lg: 'h-10 w-10 min-h-[2.5rem] min-w-[2.5rem] text-base',
 };
 
+/**
+ * Photos are uploaded as data URLs. Anything else (a link to another site) is not
+ * shown, so a member can't make everyone's app load an image from a server they run.
+ */
+export function isSafeAvatarUrl(url: string | null | undefined): boolean {
+    if (!url) return false;
+    return /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(url.trim());
+}
+
 const Avatar: React.FC<AvatarProps> = ({ person, id, name, avatarUrl, size = 'md' }) => {
     const finalId = person?.id || id;
     const finalName = person?.name || name || '?';
@@ -81,7 +90,8 @@ const Avatar: React.FC<AvatarProps> = ({ person, id, name, avatarUrl, size = 'md
     const usableUrl =
         rawAvatarUrl &&
         rawAvatarUrl.trim() !== '' &&
-        !isStockAvatarUrl(rawAvatarUrl)
+        !isStockAvatarUrl(rawAvatarUrl) &&
+        isSafeAvatarUrl(rawAvatarUrl)
             ? rawAvatarUrl.trim()
             : null;
 
