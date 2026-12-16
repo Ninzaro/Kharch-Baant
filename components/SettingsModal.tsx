@@ -166,7 +166,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
       deleteSignIn: () => clerkUser.delete(),
     });
     if (!outcome.ok) {
-      toast.error(outcome.message);
+      toast.error(outcome.message || 'Could not delete your account. Please try again.');
       return;
     }
     toast.success('Your account has been deleted and your app profile anonymized.');
