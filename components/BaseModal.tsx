@@ -30,6 +30,29 @@ export interface BaseModalProps {
   beforeClose?: (proceed: () => void) => void; // intercept close (e.g. unsaved changes)
 }
 
+/**
+ * One scroll lock for all open modals. Each modal used to save and restore
+ * body overflow itself, so when two were open (group settings + delete
+ * confirm) and closed in the same render, the second one put back the
+ * "hidden" it had saved and the home page could no longer scroll.
+ * Now the page unlocks only when the last open modal closes.
+ */
+let openModalCount = 0;
+let overflowBeforeLock = '';
+
+export function lockBodyScroll(): () => void {
+  if (openModalCount === 0) overflowBeforeLock = document.body.style.overflow;
+  openModalCount += 1;
+  document.body.style.overflow = 'hidden';
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    openModalCount = Math.max(0, openModalCount - 1);
+    if (openModalCount === 0) document.body.style.overflow = overflowBeforeLock;
+  };
+}
+
 const SIZE_CLASS: Record<NonNullable<BaseModalProps['size']>, string> = {
   sm: 'max-w-sm',
   md: 'max-w-md',
@@ -82,14 +105,10 @@ export const BaseModal: React.FC<BaseModalProps> = ({
     return () => window.removeEventListener('keydown', handler);
   }, [open, closeOnEsc, requestClose]);
 
-  // Body scroll lock
+  // Body scroll lock (shared by every open modal, see lockBodyScroll)
   useEffect(() => {
     if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
+    return lockBodyScroll();
   }, [open]);
 
   // Focus management (capture & restore)
