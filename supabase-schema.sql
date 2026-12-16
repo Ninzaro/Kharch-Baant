@@ -209,6 +209,7 @@ ALTER TABLE payment_sources ENABLE ROW LEVEL SECURITY;
 --   20261216054142_private_email_lookup.sql
 --   20261216055820_ledger_checks.sql
 --   20261216072003_no_profile_delete.sql
+--   20261216151500_recurring_members_only.sql
 -- Fresh installs: run those migrations after this schema file.
 
 -- R-20 containment: clients create people only through RPCs.
