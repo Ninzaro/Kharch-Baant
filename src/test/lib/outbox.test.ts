@@ -4,7 +4,10 @@ import {
   flushOutbox,
   isQueuedNetworkError,
   listWrites,
+  overlayPendingTransactions,
+  pendingCount,
   resetOutboxForTests,
+  setOutboxOwner,
   SyncTimeoutError,
 } from '../../../lib/outbox';
 import type { Transaction } from '../../../types';
@@ -93,5 +96,68 @@ describe('outbox', () => {
       onSettlementConflict: () => undefined,
     });
     expect(listWrites()).toEqual([]);
+  });
+
+  describe('on a shared phone', () => {
+    const handlers = () => ({
+      add: vi.fn().mockResolvedValue(undefined),
+      update: vi.fn().mockResolvedValue(undefined),
+      delete: vi.fn().mockResolvedValue(undefined),
+      settle: vi.fn().mockResolvedValue(undefined),
+      onBlocked: vi.fn(),
+      onSettlementConflict: vi.fn(),
+    });
+
+    it('never shows or sends one account\'s offline changes as another', async () => {
+      resetOutboxForTests('user_asha');
+      enqueueWrite({ kind: 'add', groupId: 'g1', transactionId: 't-asha', transaction: expense });
+
+      setOutboxOwner('user_ravi');
+      expect(pendingCount()).toBe(0);
+      expect(listWrites()).toEqual([]);
+      expect(overlayPendingTransactions([])).toEqual([]);
+      const ravi = handlers();
+      await flushOutbox(ravi);
+      expect(ravi.add).not.toHaveBeenCalled();
+
+      setOutboxOwner('user_asha');
+      expect(pendingCount()).toBe(1);
+      const asha = handlers();
+      await flushOutbox(asha);
+      expect(asha.add).toHaveBeenCalledTimes(1);
+      expect(pendingCount()).toBe(0);
+    });
+
+    it('keeps nothing new and sends nothing while signed out', async () => {
+      resetOutboxForTests(null);
+      expect(enqueueWrite({ kind: 'delete', transactionId: 't1' }).persisted).toBe(false);
+      const none = handlers();
+      await flushOutbox(none);
+      expect(none.delete).not.toHaveBeenCalled();
+    });
+
+    it('stops syncing if the account changes part way through', async () => {
+      resetOutboxForTests('user_asha');
+      enqueueWrite({ kind: 'delete', transactionId: 't1' });
+      enqueueWrite({ kind: 'delete', transactionId: 't2' });
+      const asha = handlers();
+      asha.delete.mockImplementationOnce(async () => {
+        setOutboxOwner('user_ravi');
+      });
+      await flushOutbox(asha);
+      expect(asha.delete).toHaveBeenCalledTimes(1);
+      setOutboxOwner('user_asha');
+      expect(listWrites()).toEqual([{ kind: 'delete', transactionId: 't2' }]);
+    });
+
+    it('hands changes saved before this update to the first account, once', () => {
+      resetOutboxForTests(null);
+      localStorage.removeItem('kb-outbox-owned-v2');
+      localStorage.setItem('kb-outbox-v1', JSON.stringify([{ kind: 'delete', transactionId: 'old', id: 'x', at: 1 }]));
+      setOutboxOwner('user_asha');
+      expect(pendingCount()).toBe(1);
+      setOutboxOwner('user_ravi');
+      expect(pendingCount()).toBe(0);
+    });
   });
 });
