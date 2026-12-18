@@ -22,6 +22,13 @@ test.describe('App shell', () => {
   });
 
   test('unauthenticated root redirects to sign-in or renders sign-in UI', async ({ page }) => {
+    // Clerk's production key (pk_live_) only works on motamaati.in, so the sign-in
+    // screen can't load on localhost. Without a development key there is nothing
+    // to check here; add PLAYWRIGHT_CLERK_PUBLISHABLE_KEY (pk_test_) to run it.
+    test.skip(
+      (process.env.VITE_CLERK_PUBLISHABLE_KEY || '').startsWith('pk_live_'),
+      'Needs a Clerk development key (pk_test_) to load sign-in on localhost',
+    );
     await page.goto('/');
     // Clerk either redirects to /sign-in or renders its embedded component in-place.
     // Either way the sign-in heading / button should appear within 10 s.
