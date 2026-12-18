@@ -1,7 +1,9 @@
+// Start error monitoring before anything else loads, so errors while the
+// Supabase and Clerk clients set up are caught too.
+import './lib/sentry';
 import React from 'react';
 import './index.css';
 import ReactDOM from 'react-dom/client';
-import * as Sentry from '@sentry/react';
 import AppWithAuth from './App';
 import { SupabaseAuthProvider } from './contexts/SupabaseAuthContext';
 import ToastProvider from './components/ToastProvider';
@@ -16,30 +18,6 @@ import { registerNativeDeepLinkListener } from './utils/nativeDeepLinks';
 import { ClerkProvider } from '@clerk/clerk-react';
 import ErrorBoundary from './components/ErrorBoundary';
 import { clerkScriptUrl } from './lib/clerkScript';
-import { scrubDeep } from './lib/sentryScrub';
-
-Sentry.init({
-  dsn: 'https://241dafbc0787e2e71906ec5aaff9a3f9@o4511203625795584.ingest.us.sentry.io/4511203644342272',
-  integrations: [
-    Sentry.browserTracingIntegration(),
-    Sentry.replayIntegration({
-      maskAllText: true,
-      maskAllInputs: true,
-      blockAllMedia: true,
-      // Invite tokens and sign-in values in page addresses never leave the device.
-      beforeAddRecordingEvent: (event) => scrubDeep(event),
-    }),
-  ],
-  beforeSend: (event) => scrubDeep(event),
-  beforeSendTransaction: (event) => scrubDeep(event),
-  beforeBreadcrumb: (breadcrumb) => scrubDeep(breadcrumb),
-  tracesSampleRate: 0.2,       // 20% of transactions for performance monitoring
-  replaysSessionSampleRate: 0, // no recording during normal use (no consent prompt)
-  replaysOnErrorSampleRate: 1.0, // only the moments around an error, with all text, inputs and media masked
-  sendDefaultPii: false,
-  environment: import.meta.env.MODE,
-  enabled: import.meta.env.PROD, // only send events in production builds
-});
 
 const initCapacitor = async () => {
   if (Capacitor.isNativePlatform()) {
