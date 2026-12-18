@@ -69,6 +69,7 @@ import { assertExactMoneyFields, isCentExact, toMinorUnits } from '../utils/mone
 import { postgrestTimestamptz } from '../utils/timestamptz';
 import { storedTransactionMatchesUpdate } from '../lib/expenseMatch';
 import { randomId } from '../lib/uuid';
+import { fetchAllPages } from '../utils/fetchAllPages';
 
 const stableJsonStringify = (value: unknown): string => {
   if (Array.isArray(value)) {
@@ -434,12 +435,14 @@ export const subscribeToGroupMembers = (personId: string, callback: (payload: an
 export const getTransactions = async (personId?: string): Promise<Transaction[]> => {
   // If no personId provided, we can't filter by membership reliably
   if (!personId) {
-    const { data, error } = await supabase
-      .from('transactions')
-      .select('*')
-      .order('date', { ascending: false });
-    if (error) throw error;
-    return (data || []).map(transformDbTransactionToAppTransaction);
+    const data = await fetchAllPages<DbTransaction>((from, to) =>
+      supabase
+        .from('transactions')
+        .select('*')
+        .order('date', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to));
+    return data.map(transformDbTransactionToAppTransaction);
   }
 
   // 1. Get all group IDs where this person is a member
@@ -462,20 +465,26 @@ export const getTransactions = async (personId?: string): Promise<Transaction[]>
   console.log('📊 Fetching transactions for groups:', groupIds);
 
   // 2. Get all transactions for those groups
-  const { data, error } = await supabase
-    .from('transactions')
-    .select('*')
-    .in('group_id', groupIds)
-    .order('date', { ascending: false });
-
-  if (error) {
+  // Read in pages: one plain select stops at Supabase's 1,000-row limit,
+  // which would leave balances short for busy users.
+  let data: DbTransaction[];
+  try {
+    data = await fetchAllPages<DbTransaction>((from, to) =>
+      supabase
+        .from('transactions')
+        .select('*')
+        .in('group_id', groupIds)
+        .order('date', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to));
+  } catch (error) {
     console.error('❌ Error fetching transactions for groups:', error);
     throw error;
   }
-  
-  console.log(`📊 Fetched ${data?.length || 0} transactions from DB`);
 
-  return (data || []).map(transformDbTransactionToAppTransaction);
+  console.log(`📊 Fetched ${data.length} transactions from DB`);
+
+  return data.map(transformDbTransactionToAppTransaction);
 };
 
 export const addTransaction = async (
