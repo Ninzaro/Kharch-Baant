@@ -65,7 +65,7 @@ ORDER BY tablename, policyname;
 - policy named `Allow all operations`
 - people SELECT with only `true` (no `i_can_see_person`)
 
-Also **do not run** root files like `DATABASE_FIX_DISABLE_RLS.sql` on production.
+The old root scripts that disabled RLS (such as `DATABASE_FIX_DISABLE_RLS.sql`) were deleted in Dec 2026; never recreate them.
 
 ### 4. Clerk production keys (when going public)
 

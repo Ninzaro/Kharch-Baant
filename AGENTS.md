@@ -274,7 +274,8 @@ Kharch-baant/
 ├── AGENTS.md                 # This file
 ├── ARCHITECTURE.md           # Long-form architecture (canonical)
 ├── README.md
-└── *.md                      # Many root session/fix notes — often stale
+├── docs/archive/            # Old session and fix notes (historical only)
+└── *.md                      # Setup and deployment guides
 ```
 
 **Vestigial / generated (do not treat as app source of truth):**
@@ -479,10 +480,10 @@ Also accepted in places: `REACT_APP_SUPABASE_*` fallbacks via `getEnvValue`.
 
 **Treat as historical unless verified in code:**
 
-- Root `*_FIX.md`, `INVITE_*.md`, `USER_FLOW_*.md`, one-off analysis notes
-- `SUPABASE_AUTH_MIGRATION_PLAN.md` — **stale**; Clerk is permanent
+- Everything in `docs/archive/` (old `*_FIX.md`, `INVITE_*.md`, `USER_FLOW_*.md`, one-off analysis notes)
+- `docs/archive/SUPABASE_AUTH_MIGRATION_PLAN.md` — **stale**; Clerk is permanent
 - Older checklists that claim `useModals` / `ModalContext` is wired (it was never mounted; files removed)
-- **Never run** `DATABASE_FIX_DISABLE_RLS.sql`, `COMPLETE_RLS_FIX.sql`, or `supabase-auth-setup.sql` — they disable RLS or reinstall `auth.uid()` policies. Clerk RLS lives in `supabase/migrations/` and `docs/security-phase-a.md`.
+- The old root SQL scripts that disabled RLS or reinstalled `auth.uid()` policies were deleted (Dec 2026). Never recreate them. Clerk RLS lives in `supabase/migrations/` and `docs/security-phase-a.md`.
 
 ---
 

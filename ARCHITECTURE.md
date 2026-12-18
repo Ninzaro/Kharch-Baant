@@ -343,7 +343,7 @@ Owns all server state. Components and hooks read via the hooks in `services/quer
 - All RLS policies assume the Clerk JWT in the `Authorization` header.
 
 ### Migration target
-**Decision (2026-04-22):** Clerk is the permanent IdP. There is no planned migration to Supabase Auth. `SUPABASE_AUTH_MIGRATION_PLAN.md` is a stale planning artifact and can be deleted.
+**Decision (2026-04-22):** Clerk is the permanent IdP. There is no planned migration to Supabase Auth. `docs/archive/SUPABASE_AUTH_MIGRATION_PLAN.md` is a stale planning artifact.
 
 ---
 
@@ -472,7 +472,7 @@ Reads come from three layers (any one may resolve a key):
 
 ## 14. Documentation
 
-Forty-seven `.md` files currently live at the repo root. Most are session/fix notes from past AI work. **Canonical docs to keep at root:**
+Session and fix notes from past AI work now live in `docs/archive/` (moved Dec 2026). **Canonical docs kept at root:**
 
 - `README.md`
 - `ARCHITECTURE.md` (this file)
@@ -483,7 +483,7 @@ Forty-seven `.md` files currently live at the repo root. Most are session/fix no
 - `ANDROID_SETUP.md`
 - `PRODUCTION_CHECKLIST.md`
 
-**Everything else** (session notes, fix logs, throwaway analyses, completed migration plans) should move under `docs/archive/` so the root stays scannable. Tracked separately in §15.
+**Everything else** (session notes, fix logs, throwaway analyses, completed migration plans) is in `docs/archive/` so the root stays scannable.
 
 ---
 
