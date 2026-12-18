@@ -58,8 +58,8 @@ const GroupListItem: React.FC<{
 
 const GroupList: React.FC<GroupListProps> = ({ groups, people, selectedGroupId, onSelectGroup, onGoHome, onAddGroup }) => {
     return (
-        <div className="bg-card/80 backdrop-blur-xl border-r border-border text-foreground w-64 p-4 flex-col hidden md:flex">
-            <h1 className="text-2xl font-bold mb-6 cursor-pointer text-transparent bg-clip-text bg-gradient-to-br from-primary to-accent" onClick={onGoHome}>SplitFool</h1>
+        <div className="bg-card border-r border-border text-foreground w-64 p-4 flex-col hidden md:flex">
+            <h1 className="text-2xl font-extrabold tracking-tight mb-6 cursor-pointer text-foreground" onClick={onGoHome}>SplitFool<span className="text-primary">.</span></h1>
             <nav className="flex-grow">
                  <button
                     type="button"
@@ -87,7 +87,7 @@ const GroupList: React.FC<GroupListProps> = ({ groups, people, selectedGroupId, 
             <button
                 type="button"
                 onClick={onAddGroup}
-                className="w-full bg-success hover:bg-success/90 text-success-foreground font-bold py-2 px-4 rounded-lg transition-colors mt-4"
+                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-2.5 px-4 rounded-full transition-transform active:scale-[0.97] mt-4"
             >
                 Add group
             </button>

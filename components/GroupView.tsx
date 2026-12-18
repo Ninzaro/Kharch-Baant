@@ -15,6 +15,8 @@ import RecurringExpenses from './RecurringExpenses';
 import { involvesPerson } from '../utils/involvesPerson';
 import { SettingsIcon, HomeIcon, ShareIcon, ChartIcon } from './icons/Icons';
 import { ButtonGroup, ButtonGroupItem } from './ui/button-group';
+import { motion } from 'motion/react';
+import { haptics } from '../lib/haptics';
 
 interface GroupViewProps {
   group: Group;
@@ -162,8 +164,13 @@ const GroupView: React.FC<GroupViewProps> = ({
   };
 
   return (
-    <div className="flex-1 w-full h-full flex flex-col bg-background text-foreground">
-      <header className="bg-card/80 backdrop-blur-lg border-b border-border sticky top-0 z-10 p-page flex justify-between items-center flex-shrink-0 safe-area-top">
+    <motion.div
+      className="flex-1 w-full h-full flex flex-col bg-background text-foreground"
+      initial={{ opacity: 0, x: 24 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+    >
+      <header className="bg-background/95 border-b border-border sticky top-0 z-10 p-page flex justify-between items-center flex-shrink-0 safe-area-top">
         <div className="flex items-center gap-4 min-w-0">
           <button
             type="button"
@@ -208,11 +215,20 @@ const GroupView: React.FC<GroupViewProps> = ({
 
       <main className="flex-1 overflow-y-auto p-page md:p-section">
         {/* Actions container just below group information */}
-        <ButtonGroup className="mb-4">
-          <ButtonGroupItem onClick={onAddExpense}>Add Expense</ButtonGroupItem>
-          <ButtonGroupItem onClick={() => setIsBalancesModalOpen(true)}>Balances</ButtonGroupItem>
-          <ButtonGroupItem onClick={onSettleUp}>Settle Up</ButtonGroupItem>
-        </ButtonGroup>
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          <button
+            type="button"
+            onClick={() => { haptics.light(); onAddExpense(); }}
+            className="inline-flex items-center gap-2 h-11 px-5 rounded-full bg-primary text-primary-foreground text-sm font-bold shadow-sm transition-transform active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span aria-hidden="true" className="text-lg leading-none">+</span>
+            Add Expense
+          </button>
+          <ButtonGroup>
+            <ButtonGroupItem className="h-11 px-4" onClick={() => setIsBalancesModalOpen(true)}>Balances</ButtonGroupItem>
+            <ButtonGroupItem className="h-11 px-4" onClick={onSettleUp}>Settle Up</ButtonGroupItem>
+          </ButtonGroup>
+        </div>
         <SeatClaimRequests
           groupId={group.id}
           isOwner={!!group.createdBy && group.createdBy === currentUserId}
@@ -236,7 +252,7 @@ const GroupView: React.FC<GroupViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
           <div className="lg:col-span-2">
 
-            <h2 className="text-xl font-semibold mb-4 text-foreground">Transactions</h2>
+            <h2 className="text-lg font-bold tracking-tight mb-3 text-foreground">Transactions</h2>
             <FilterBar
               filters={filters}
               onFilterChange={setFilters}
@@ -260,7 +276,7 @@ const GroupView: React.FC<GroupViewProps> = ({
           </div>
 
           <div>
-            <h2 className="text-xl font-semibold mb-4 text-foreground">Balances</h2>
+            <h2 className="text-lg font-bold tracking-tight mb-3 text-foreground">Balances</h2>
             <MemberBalances
               transactions={transactions}
               people={groupMembers}
@@ -305,7 +321,7 @@ const GroupView: React.FC<GroupViewProps> = ({
         memberIds={group.members}
         currency={group.currency}
       />
-    </div>
+    </motion.div>
   );
 };
 

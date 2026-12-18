@@ -14,7 +14,7 @@ vi.mock('../services/apiService', () => ({
     addExpenseComment: (tx: string, body: string) => add(tx, body),
     deleteExpenseComment: (id: string) => remove(id),
 }));
-vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const people: Person[] = [
     { id: 'a', name: 'Asha', avatarUrl: '' } as Person,

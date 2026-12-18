@@ -11,6 +11,13 @@ Object.defineProperty(import.meta, 'env', {
   writable: true
 })
 
+// Rolling numbers draw in a web component that jsdom can't run; the Money
+// component also prints the plain amount for screen readers, which tests read.
+vi.mock('@number-flow/react', () => ({
+  default: () => null,
+  NumberFlowGroup: ({ children }: { children: unknown }) => children,
+}))
+
 // Mock Supabase client
 vi.mock('../lib/supabase', () => ({
   supabase: {

@@ -8,7 +8,7 @@
     
     <!-- PWA Meta Tags -->
     <meta name="description" content="Track and split expenses with friends and family. Perfect for group trips, roommates, and shared meals." />
-    <meta name="theme-color" content="hsl(239 84% 67%)" />
+    <meta name="theme-color" content="#111114" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="SplitFool" />
@@ -51,9 +51,9 @@
           var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
           var isDark = theme === 'dark' || (theme === 'system' && prefersDark);
           if (isDark) document.documentElement.classList.add('dark');
-          // Match meta theme-color to primary token (light/dark use same brand hue)
+          // Match the browser bar to the page background (Raat look)
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', 'hsl(239 84% 67%)');
+          if (meta) meta.setAttribute('content', isDark ? '#111114' : '#FAF8F4');
         } catch(e) {}
       })();
     </script>

@@ -1,7 +1,7 @@
 import { useEffect, type FC } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { registerSW } from 'virtual:pwa-register';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 
 /**
  * Prompt-based PWA update (D-13 B). Does not skipWaiting/clientsClaim automatically.
@@ -16,24 +16,16 @@ const PwaUpdatePrompt: FC = () => {
 
     const updateSW = registerSW({
       onNeedRefresh() {
-        toast(
-          (t) => (
-            <div className="flex items-center gap-3 font-sans">
-              <span>New version available</span>
-              <button
-                type="button"
-                className="px-2 py-1 rounded-md bg-primary text-primary-foreground text-sm font-medium"
-                onClick={() => {
-                  void updateSW(true);
-                  toast.dismiss(t.id);
-                }}
-              >
-                Refresh
-              </button>
-            </div>
-          ),
-          { id: 'pwa-update', duration: Infinity }
-        );
+        toast('New version available', {
+          id: 'pwa-update',
+          duration: Infinity,
+          action: {
+            label: 'Refresh',
+            onClick: () => {
+              void updateSW(true);
+            },
+          },
+        });
       },
       onRegisteredSW(_url, reg) {
         registration = reg;

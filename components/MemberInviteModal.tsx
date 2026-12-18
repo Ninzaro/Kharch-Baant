@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import BaseModal from './BaseModal';
 import { Person } from '../types';
 import { addPersonToGroup, addPerson, findPersonByEmail, inviteClaimedMember, emailNameLink } from '../services/apiService';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 
 export interface MemberInviteModalProps {
   open: boolean;

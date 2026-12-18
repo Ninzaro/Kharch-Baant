@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Transaction, Person, Currency } from '../types';
 import { calculateGroupBalances, simplifyGroupDebts } from '../utils/calculations';
 import { formatMoney } from '../utils/money';
+import Money from './ui/Money';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 
 interface DashboardProps {
@@ -33,14 +34,17 @@ const Dashboard: React.FC<DashboardProps> = ({ transactions, currentUserId, peop
     }, [transactions, currentUserId]);
 
     const formatCurrency = (amount: number) => formatMoney(amount, currency);
+    const money = (amount: number) => (
+        <Money value={amount} currency={currency} options={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
+    );
 
     return (
         <div className="flex flex-col gap-4">
             {/* Hero Card: Total Balance */}
-            <div className="bg-card backdrop-blur-md p-6 rounded-2xl shadow-sm border border-border text-center">
+            <div className="bg-card p-6 rounded-3xl shadow-sm border border-border text-center">
                 <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Your balance</h3>
-                <p className={`text-4xl sm:text-5xl font-extrabold mt-2 break-words truncate ${netBalance >= 0 ? 'text-success' : 'text-destructive'}`} title={formatCurrency(netBalance)}>
-                    {formatCurrency(netBalance)}
+                <p className={`text-[2.75rem] sm:text-5xl leading-tight font-extrabold tracking-tight mt-2 break-words truncate ${netBalance >= 0 ? 'text-success' : 'text-destructive'}`} title={formatCurrency(netBalance)}>
+                    {money(netBalance)}
                 </p>
 
                 <button
@@ -56,16 +60,16 @@ const Dashboard: React.FC<DashboardProps> = ({ transactions, currentUserId, peop
             {/* Collapsible Breakdown */}
             {isBreakdownOpen && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-in fade-in slide-in-from-top-4 duration-200">
-                    <div className="bg-card backdrop-blur-md p-4 rounded-xl shadow-sm border border-border">
+                    <div className="bg-card p-4 rounded-2xl shadow-sm border border-border">
                         <h3 className="text-xs font-medium text-muted-foreground uppercase">You are owed</h3>
                         <p className="text-xl font-bold text-success mt-1 break-words truncate" title={formatCurrency(totalOwedToUser)}>
-                            {formatCurrency(totalOwedToUser)}
+                            {money(totalOwedToUser)}
                         </p>
                     </div>
-                    <div className="bg-card backdrop-blur-md p-4 rounded-xl shadow-sm border border-border">
+                    <div className="bg-card p-4 rounded-2xl shadow-sm border border-border">
                         <h3 className="text-xs font-medium text-muted-foreground uppercase">You owe</h3>
                         <p className="text-xl font-bold text-destructive mt-1 break-words truncate" title={formatCurrency(totalUserOwes)}>
-                            {formatCurrency(totalUserOwes)}
+                            {money(totalUserOwes)}
                         </p>
                     </div>
                 </div>

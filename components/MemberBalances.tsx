@@ -5,6 +5,7 @@ import Avatar from './Avatar';
 import { calculateGroupBalances, simplifyGroupDebts, SimplifiedTransfer } from '../utils/calculations';
 import { groupBalancesMessage, reminderMessage, whatsappShareUrl } from '../utils/whatsappReminder';
 import { formatCurrencySafe } from '../utils/money';
+import Money from './ui/Money';
 
 interface MemberBalancesProps {
     transactions: Transaction[];
@@ -40,7 +41,7 @@ const MemberBalances: React.FC<MemberBalancesProps> = ({ transactions, people, c
     };
 
     return (
-        <div className="bg-card backdrop-blur-md p-4 md:p-6 rounded-2xl shadow-sm border border-border">
+        <div className="bg-card p-4 md:p-6 rounded-3xl shadow-sm border border-border">
             <div className="flex items-center justify-between gap-2 mb-4">
                 <h3 className="text-lg font-semibold text-foreground">Member Balances</h3>
                 {pairTransfers.length > 0 && (
@@ -81,7 +82,7 @@ const MemberBalances: React.FC<MemberBalancesProps> = ({ transactions, people, c
                                         <span className={`font-medium truncate ${isCurrentUser ? 'text-primary' : 'text-muted-foreground'}`}>{person.name}</span>
                                     </div>
                                     <span className={`font-semibold flex-shrink-0 ${balance >= 0 ? 'text-success' : 'text-destructive'}`} title={formatCurrency(balance)}>
-                                        {formatCurrency(balance)}
+                                        <Money value={balance} currency={currency} locale="en-US" />
                                     </span>
                                     {lines.length > 0 && (
                                         <button
