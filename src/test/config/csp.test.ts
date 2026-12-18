@@ -2,10 +2,11 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
+import { readdirSync } from 'node:fs'
 
 // The security header allows the two inline scripts by their SHA-256 hash.
-// If either script changes, its hash in vercel.json must change too, or the
-// browser will block it once the header moves from report-only to enforced.
+// If a script changes, its hash in vercel.json must change too, or the
+// browser will block it, since the header is enforced.
 
 const root = process.cwd()
 
@@ -24,11 +25,15 @@ describe('Content-Security-Policy', () => {
   const all = vercel.headers.flatMap((h: { headers: { key: string; value: string }[] }) => h.headers)
   const csp: string = all.find((h: { key: string }) => /^Content-Security-Policy/.test(h.key))?.value ?? ''
 
-  it('is set', () => {
+  it('is set and enforced', () => {
     expect(csp).toContain("default-src 'self'")
+    expect(all.some((h: { key: string }) => h.key === 'Content-Security-Policy')).toBe(true)
+    expect(all.some((h: { key: string }) => h.key === 'Content-Security-Policy-Report-Only')).toBe(false)
   })
 
-  it.each(['index.html', 'public/native-sso.html'])('allows the inline scripts in %s', (file) => {
+  const pages = ['index.html', ...readdirSync(resolve(root, 'public')).filter((f) => f.endsWith('.html')).map((f) => `public/${f}`)]
+
+  it.each(pages)('allows the inline scripts in %s', (file) => {
     for (const hash of inlineScriptHashes(file)) expect(csp).toContain(hash)
   })
 })
