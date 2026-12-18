@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Transaction, Person, Currency } from '../types';
 import TransactionItem from './TransactionItem';
 
@@ -12,7 +12,12 @@ interface TransactionListProps {
     onViewDetails: (transaction: Transaction) => void;
 }
 
+// Long lists render in pages so a busy group stays quick to open and scroll.
+export const TRANSACTION_PAGE_SIZE = 50;
+
 const TransactionList: React.FC<TransactionListProps> = ({ transactions, people, currentUserId, currency, onEdit, onDelete, onViewDetails }) => {
+    const [visibleCount, setVisibleCount] = useState(TRANSACTION_PAGE_SIZE);
+
     if (transactions.length === 0) {
         return (
             <div className="text-center py-10 px-4 bg-card/50 border border-dashed border-border rounded-xl">
@@ -29,7 +34,7 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, people,
 
     return (
         <div className="space-y-3">
-            {transactions.map(transaction => (
+            {transactions.slice(0, visibleCount).map(transaction => (
                 <TransactionItem
                     key={transaction.id}
                     transaction={transaction}
@@ -41,6 +46,15 @@ const TransactionList: React.FC<TransactionListProps> = ({ transactions, people,
                     onViewDetails={onViewDetails}
                 />
             ))}
+            {transactions.length > visibleCount && (
+                <button
+                    type="button"
+                    onClick={() => setVisibleCount(count => count + TRANSACTION_PAGE_SIZE)}
+                    className="w-full py-2.5 text-sm font-medium text-primary border border-border rounded-xl hover:bg-card/60"
+                >
+                    Show more ({transactions.length - visibleCount} older)
+                </button>
+            )}
         </div>
     );
 };
