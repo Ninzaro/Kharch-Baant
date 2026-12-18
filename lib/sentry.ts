@@ -2,6 +2,12 @@ import * as Sentry from '@sentry/react';
 import { Capacitor } from '@capacitor/core';
 import { scrubDeep } from './sentryScrub';
 
+function isLocalHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+}
+
 // Imported first by index.tsx, so it runs before the Supabase and Clerk
 // clients are created.
 Sentry.init({
@@ -27,5 +33,8 @@ Sentry.init({
   // The commit each build came from, so an error can be matched to a deploy.
   release: import.meta.env.VITE_RELEASE || undefined,
   initialScope: { tags: { platform: Capacitor.getPlatform() } },
-  enabled: import.meta.env.PROD, // only send events in production builds
+  // Only production builds send events, and never from a build served on this
+  // machine (the browser tests in CI run the app at localhost:3000). The Android
+  // app is served as www.motamaati.in, so it still reports.
+  enabled: import.meta.env.PROD && !isLocalHost(),
 });
