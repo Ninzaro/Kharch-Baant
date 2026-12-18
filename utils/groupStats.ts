@@ -275,7 +275,7 @@ export function computeGroupStats(transactions: Transaction[], memberIds: string
     const topTag = largestEntry(tally.tagTotal);
     const topDay = largestEntry(tally.dayTotal);
     const dates = expenses.map((t) => t.date).sort((a, b) => a.localeCompare(b));
-    const days = dates.length ? daysInclusive(dates[0], dates.at(-1)) : 1;
+    const days = dates.length ? daysInclusive(dates[0], dates[dates.length - 1]) : 1;
 
     const stats: GroupStats = {
         expenseCount: expenses.length,
