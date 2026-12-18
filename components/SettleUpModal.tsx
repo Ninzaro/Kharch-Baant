@@ -7,7 +7,7 @@ import { toMinorUnits, formatCurrencySafe } from '../utils/money';
 import { ArrowRightIcon, ChevronDownIcon, CalendarIcon } from './icons/Icons';
 import { ButtonGroup, ButtonGroupItem } from './ui/button-group';
 import { Spinner } from './ui/spinner';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 import { offlineSavedMessage } from '../lib/outbox';
 import { buildUpiPayLink, getRememberedUpiId, isValidUpiId, normalizeUpiId, rememberUpiId } from '../utils/upi';
 import { randomId } from '../lib/uuid';

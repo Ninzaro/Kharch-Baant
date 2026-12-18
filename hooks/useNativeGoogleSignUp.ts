@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSignIn } from '@clerk/clerk-react';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 import { completeNativeGoogleSignUp } from '../services/nativeAuthBridge';
 
 export function useNativeGoogleSignUp() {

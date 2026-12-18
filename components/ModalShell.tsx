@@ -8,8 +8,8 @@ import { createPortal } from 'react-dom';
  */
 const ModalShell: React.FC = () =>
     createPortal(
-        <div className="fixed inset-0 bg-overlay/50 flex items-center justify-center z-50">
-            <div className="bg-card rounded-xl p-8 flex items-center justify-center">
+        <div className="fixed inset-0 bg-overlay/60 flex items-end sm:items-center justify-center z-50">
+            <div className="bg-card border-t sm:border border-border rounded-t-[28px] sm:rounded-2xl w-full sm:w-auto h-48 sm:h-auto p-8 flex items-center justify-center">
                 <div className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full" />
             </div>
         </div>,

@@ -69,8 +69,8 @@ export default defineConfig(({ mode }) => {
             name: 'SplitFool - Expense Tracker',
             short_name: 'SplitFool',
             description: 'Track and split expenses with friends and family',
-            theme_color: '#3b82f6',
-            background_color: '#ffffff',
+            theme_color: '#111114',
+            background_color: '#111114',
             display: 'standalone',
             prefer_related_applications: true,
             related_applications: [

@@ -5,7 +5,7 @@ import { CloseIcon, PlusIcon, ShareIcon, CalendarIcon } from './icons/Icons';
 import MemberInviteModal from './MemberInviteModal';
 import BaseModal from './BaseModal';
 import { createGroupInvite, resetGroupLinks, setGroupJoinApproval } from '../services/supabaseApiService';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 
 interface GroupFormModalProps {
     isOpen: boolean;

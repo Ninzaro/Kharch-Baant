@@ -24,12 +24,12 @@ const chartTokenVars = [
 
 function resolveChartColors(): string[] {
   if (typeof document === 'undefined') {
-    return chartTokenVars.map(() => 'hsl(239 84% 67%)');
+    return chartTokenVars.map(() => 'hsl(18 78% 45%)');
   }
   const styles = getComputedStyle(document.documentElement);
   return chartTokenVars.map((v) => {
     const raw = styles.getPropertyValue(v).trim();
-    return raw ? `hsl(${raw})` : 'hsl(239 84% 67%)';
+    return raw ? `hsl(${raw})` : 'hsl(18 78% 45%)';
   });
 }
 

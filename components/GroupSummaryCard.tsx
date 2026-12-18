@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Group, Transaction, Person, GROUP_TYPES } from '../types';
 import Avatar from './Avatar';
 import { calculateGroupBalances } from '../utils/calculations';
-import { formatCurrencySafe } from '../utils/money';
+import Money from './ui/Money';
 
 interface GroupSummaryCardProps {
     group: Group;
@@ -19,10 +19,10 @@ const GroupSummaryCard: React.FC<GroupSummaryCardProps> = ({ group, transactions
         return { userBalance: balances.get(currentUserId) ?? 0 };
     }, [transactions, currentUserId]);
 
-    const formatCurrency = (amount: number) => {
-        return formatCurrencySafe(amount, group.currency, { signDisplay: 'auto' }, 'en-US');
-    };
-    
+    const money = (amount: number) => (
+        <Money value={amount} currency={group.currency} locale="en-US" options={{ signDisplay: 'auto' }} />
+    );
+
     // Safety check: ensure group.members exists and is an array
     const members = people.filter(p => (group.members || []).includes(p.id));
 
@@ -37,21 +37,21 @@ const GroupSummaryCard: React.FC<GroupSummaryCardProps> = ({ group, transactions
         return `${start} - ${end}`;
     }, [group.tripStartDate, group.tripEndDate]);
 
-    let balanceText = "You are settled up";
+    let balanceText: React.ReactNode = "You are settled up";
     let balanceColor = "text-muted-foreground";
 
     if (userBalance > 0.01) {
-        balanceText = `You are owed ${formatCurrency(userBalance)}`;
+        balanceText = <>You are owed {money(userBalance)}</>;
         balanceColor = "text-success";
     } else if (userBalance < -0.01) {
-        balanceText = `You owe ${formatCurrency(Math.abs(userBalance))}`;
+        balanceText = <>You owe {money(Math.abs(userBalance))}</>;
         balanceColor = "text-destructive";
     }
 
     return (
         <button 
             onClick={() => onSelectGroup(group.id)}
-            className="bg-card p-5 rounded-xl shadow-sm text-left w-full h-full flex flex-col justify-between hover:bg-muted/40 border border-border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="bg-card p-5 rounded-2xl shadow-sm text-left w-full h-full flex flex-col justify-between hover:bg-muted/40 border border-border transition-[transform,background-color] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
             <div>
                 <div className="flex flex-col gap-1">

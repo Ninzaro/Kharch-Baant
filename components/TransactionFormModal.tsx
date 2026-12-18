@@ -13,6 +13,9 @@ import { materializeSplit } from '../utils/calculations';
 import { ButtonGroup, ButtonGroupItem } from './ui/button-group';
 import { Spinner } from './ui/spinner';
 import { randomId } from '../lib/uuid';
+import { motion, useDragControls, type PanInfo } from 'motion/react';
+import { useIsPhone, SHEET_SPRING, shouldDismissSheet } from './BaseModal';
+import { haptics } from '../lib/haptics';
 
 // --- Types & Constants ---
 
@@ -89,7 +92,7 @@ const TimelineNode: React.FC<TimelineNodeProps> = ({ state, isLast, onClick }) =
                     <div className={`
                         absolute top-0 left-0 w-full bg-primary transition-all duration-700 ease-in-out
                         ${state === 'completed' ? 'h-full' : 'h-0'}
-                        ${state === 'active' ? 'h-1/3 bg-gradient-to-b from-primary to-transparent' : ''}
+                        ${state === 'active' ? 'h-1/3 bg-primary/60' : ''}
                     `} />
                 </div>
             )}
@@ -491,18 +494,56 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
         }
     };
 
+    const isPhone = useIsPhone();
+    const sheetDrag = useDragControls();
+    const startSheetDrag = (e: React.PointerEvent) => {
+        if (isPhone) sheetDrag.start(e);
+    };
+    const onSheetDragEnd = (_e: unknown, info: PanInfo) => {
+        if (shouldDismissSheet(info)) {
+            haptics.light();
+            onClose();
+        }
+    };
+
     if (!isOpen) return null;
 
     // --- Render ---
 
     return (
-        <div className="fixed inset-0 bg-overlay/80 backdrop-blur-md flex items-end sm:items-center justify-center z-50 p-0 sm:p-4 animate-in fade-in duration-200">
-            <div className="bg-background border border-border rounded-t-3xl sm:rounded-3xl shadow-2xl w-full max-w-lg max-h-[95vh] flex flex-col overflow-hidden">
+        <div className="fixed inset-0 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
+            <motion.div
+                className="absolute inset-0 bg-overlay/60"
+                aria-hidden
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.2 }}
+            />
+            <motion.div
+                className="relative bg-background border border-border rounded-t-[28px] sm:rounded-3xl shadow-2xl w-full max-w-lg max-h-[95vh] flex flex-col overflow-hidden"
+                initial={isPhone ? { y: '100%' } : { opacity: 0, scale: 0.96, y: 8 }}
+                animate={isPhone ? { y: 0 } : { opacity: 1, scale: 1, y: 0 }}
+                transition={isPhone ? SHEET_SPRING : { duration: 0.18, ease: [0.32, 0.72, 0, 1] }}
+                drag={isPhone ? 'y' : false}
+                dragControls={sheetDrag}
+                dragListener={false}
+                dragConstraints={{ top: 0, bottom: 0 }}
+                dragElastic={{ top: 0.05, bottom: 0.9 }}
+                onDragEnd={onSheetDragEnd}
+            >
+                {isPhone && (
+                    <div className="flex justify-center pt-2.5 pb-1 touch-none cursor-grab" onPointerDown={startSheetDrag} aria-hidden>
+                        <span className="h-1.5 w-10 rounded-full bg-muted-foreground/30" />
+                    </div>
+                )}
 
                 {/* Header */}
-                <div className="px-6 py-4 border-b border-border bg-foreground/5 flex justify-between items-center">
+                <div
+                    className={`px-6 flex justify-between items-center ${isPhone ? 'pt-1 pb-3 touch-none' : 'py-4 border-b border-border'}`}
+                    onPointerDown={startSheetDrag}
+                >
                     <h2 className="text-xl font-bold text-foreground tracking-tight">{transaction ? 'Edit Expense' : 'Add Expense'}</h2>
-                    <button onClick={onClose} className="p-2 text-muted-foreground hover:text-foreground rounded-full hover:bg-foreground/10 transition-colors">
+                    <button onClick={onClose} onPointerDown={(e) => e.stopPropagation()} aria-label="Close" className="p-2 text-muted-foreground hover:text-foreground rounded-full bg-muted transition-colors">
                         <DeleteIcon className="w-5 h-5" />
                     </button>
                 </div>
@@ -879,7 +920,7 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
                 </div>
 
                 {/* Footer */}
-                <div className="p-4 border-t border-border bg-background/80 backdrop-blur-xl flex justify-between items-center z-20">
+                <div className="p-4 border-t border-border bg-background flex justify-between items-center z-20 safe-area-bottom">
                     <div className="text-sm">
                         {amount && paidById === currentUserId ? (
                             <span className="text-muted-foreground">You paid <span className="text-foreground font-bold">{moneyMark}{Number(amount).toFixed(2)}</span></span>
@@ -894,14 +935,14 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({
                         <ButtonGroupItem
                             onClick={() => handleSubmit()}
                             disabled={!isSplitValid || !isPayerValid || !description || !amount || submitting}
-                            className="h-10 px-5"
+                            className="h-10 px-5 !bg-primary !text-primary-foreground !border-primary font-semibold"
                         >
                             {submitting ? <Spinner /> : 'Save'}
                         </ButtonGroupItem>
                     </ButtonGroup>
                 </div>
 
-            </div>
+            </motion.div>
             <CalendarModal isOpen={isCalendarOpen} onClose={() => setIsCalendarOpen(false)} selectedDate={date} onDateSelect={(d) => { setDate(d); setIsCalendarOpen(false); }} />
         </div>
     );

@@ -1,8 +1,16 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
+import { animate, motion, useMotionValue, useMotionValueEvent, useTransform, type PanInfo } from 'motion/react';
 import { Transaction, Person, Currency } from '../types';
 import { EditIcon, DeleteIcon } from './icons/Icons';
 import { ButtonGroup, ButtonGroupItem } from './ui/button-group';
 import { formatCurrencySafe } from '../utils/money';
+import { useIsPhone } from './BaseModal';
+import { haptics } from '../lib/haptics';
+
+/** How far a row slides to show Edit or Delete, and how far it must be dragged. */
+const REVEAL = 88;
+const THRESHOLD = 48;
+const SNAP = { type: 'spring', stiffness: 520, damping: 40 } as const;
 
 interface TransactionItemProps {
     transaction: Transaction;
@@ -44,9 +52,47 @@ const TransactionItem: React.FC<TransactionItemProps> = ({ transaction, peopleMa
         : null;
     const receiver = receiverId ? peopleMap.get(receiverId) : null;
 
-    const openDetails = onViewDetails ? () => onViewDetails(transaction) : undefined;
+    // Phones: swipe left for Delete, right for Edit.
+    const isPhone = useIsPhone();
+    const x = useMotionValue(0);
+    const [openSide, setOpenSide] = useState<'edit' | 'delete' | null>(null);
+    const dragged = useRef(false);
+    const pastThreshold = useRef(false);
+    const editOpacity = useTransform(x, [0, THRESHOLD], [0, 1]);
+    const deleteOpacity = useTransform(x, [-THRESHOLD, 0], [1, 0]);
 
-    return (
+    useMotionValueEvent(x, 'change', (v) => {
+        const past = Math.abs(v) >= THRESHOLD;
+        if (past !== pastThreshold.current) {
+            pastThreshold.current = past;
+            if (past && dragged.current) haptics.select();
+        }
+    });
+
+    const snapTo = (side: 'edit' | 'delete' | null) => {
+        setOpenSide(side);
+        void animate(x, side === 'edit' ? REVEAL : side === 'delete' ? -REVEAL : 0, SNAP);
+    };
+
+    const onDragEnd = (_e: unknown, info: PanInfo) => {
+        const end = x.get() + info.velocity.x * 0.08;
+        if (end <= -THRESHOLD) snapTo('delete');
+        else if (end >= THRESHOLD) snapTo('edit');
+        else snapTo(null);
+        // Let the click that follows a drag pass without opening the details.
+        setTimeout(() => { dragged.current = false; }, 0);
+    };
+
+    const viewDetails = onViewDetails ? () => onViewDetails(transaction) : undefined;
+    const openDetails = viewDetails
+        ? () => {
+            if (dragged.current) return;
+            if (openSide) { snapTo(null); return; }
+            viewDetails();
+        }
+        : undefined;
+
+    const card = (
         <div
             role={openDetails ? 'button' : undefined}
             tabIndex={openDetails ? 0 : undefined}
@@ -143,6 +189,48 @@ const TransactionItem: React.FC<TransactionItemProps> = ({ transaction, peopleMa
                 </div>
 
             </div>
+        </div>
+    );
+
+    if (!isPhone) return card;
+
+    return (
+        <div className="swipe-row relative rounded-xl overflow-hidden">
+            <div className="absolute inset-0 flex items-stretch justify-between" aria-hidden={!openSide}>
+                <motion.button
+                    type="button"
+                    tabIndex={openSide === 'edit' ? 0 : -1}
+                    style={{ opacity: editOpacity, width: REVEAL }}
+                    className="flex flex-col items-center justify-center gap-1 bg-secondary text-secondary-foreground text-xs font-semibold"
+                    onClick={() => { snapTo(null); onEdit(transaction); }}
+                >
+                    <EditIcon width="18" height="18" />
+                    Edit
+                </motion.button>
+                <motion.button
+                    type="button"
+                    tabIndex={openSide === 'delete' ? 0 : -1}
+                    style={{ opacity: deleteOpacity, width: REVEAL }}
+                    className="flex flex-col items-center justify-center gap-1 bg-destructive text-destructive-foreground text-xs font-semibold"
+                    onClick={() => { snapTo(null); haptics.light(); onDelete(transaction.id); }}
+                >
+                    <DeleteIcon width="18" height="18" />
+                    Delete
+                </motion.button>
+            </div>
+            <motion.div
+                style={{ x }}
+                drag="x"
+                dragDirectionLock
+                dragConstraints={{ left: -REVEAL, right: REVEAL }}
+                dragElastic={0.12}
+                dragMomentum={false}
+                onDragStart={() => { dragged.current = true; }}
+                onDragEnd={onDragEnd}
+                className="relative"
+            >
+                {card}
+            </motion.div>
         </div>
     );
 };

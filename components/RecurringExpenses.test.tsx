@@ -12,7 +12,7 @@ vi.mock('../services/apiService', () => ({
     getRecurringExpenses: vi.fn(async () => series),
     stopRecurringExpense: (id: string) => stop(id),
 }));
-vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const rent: RecurringExpense = {
     id: 's1',

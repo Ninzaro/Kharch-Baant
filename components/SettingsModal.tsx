@@ -11,7 +11,7 @@ import ConfirmDeleteModal from './ConfirmDeleteModal';
 import * as api from '../services/apiService';
 import { Person } from '../types';
 import type { Theme } from '../store/appStore';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 import { updateUserAvatar, updatePerson } from '../services/supabaseApiService';
 import { useAuth } from '../contexts/SupabaseAuthContext';
 import { useUser } from '@clerk/clerk-react';

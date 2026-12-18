@@ -1,39 +1,32 @@
 
 import React from 'react';
-import { Toaster } from 'react-hot-toast';
+import { Toaster } from 'sonner';
 import PwaUpdatePrompt from './PwaUpdatePrompt';
+import { useAppStore } from '../store/appStore';
 
 const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const theme = useAppStore((s) => s.theme);
   return (
     <>
       {children}
       <Toaster
         position="top-center"
-        reverseOrder={false}
-        gutter={8}
-        containerClassName=""
-        containerStyle={{}}
+        theme={theme}
+        offset={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}
+        mobileOffset={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}
+        gap={8}
+        visibleToasts={3}
         toastOptions={{
-          className: 'font-sans',
-          duration: 5000,
+          duration: 4000,
           style: {
             background: 'hsl(var(--card))',
             color: 'hsl(var(--card-foreground))',
             border: '1px solid hsl(var(--border))',
           },
-          success: {
-            duration: 3000,
-            iconTheme: {
-              primary: 'hsl(var(--success))',
-              secondary: 'hsl(var(--success-foreground))',
-            },
-          },
-          error: {
-            duration: 5000,
-            iconTheme: {
-              primary: 'hsl(var(--destructive))',
-              secondary: 'hsl(var(--destructive-foreground))',
-            },
+          classNames: {
+            success: '[&_[data-icon]]:text-success',
+            error: '[&_[data-icon]]:text-destructive',
+            actionButton: '!bg-primary !text-primary-foreground !font-semibold !rounded-full',
           },
         }}
       />

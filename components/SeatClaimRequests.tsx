@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import * as api from '../services/apiService';
 import { qk, useSeatClaimsQuery } from '../services/queries';

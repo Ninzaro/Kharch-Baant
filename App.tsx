@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import * as Sentry from '@sentry/react';
-import toast, { Toaster } from 'react-hot-toast';
+import { toast } from 'sonner';
+import { haptics } from './lib/haptics';
 import { Group, Transaction, Person, PaymentSource, RecurringFrequency } from './types';
 import { frequencyPhrase } from './utils/recurring';
 import * as api from './services/apiService';
@@ -165,6 +166,7 @@ const App: React.FC = () => {
                 theme === 'dark' ||
                 (theme === 'system' && mq.matches);
             root.classList.toggle('dark', isDark);
+            document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#111114' : '#FAF8F4');
         };
 
         apply();
@@ -504,6 +506,8 @@ const App: React.FC = () => {
             await withSyncTimeout(api.deleteTransaction(pendingDeleteTransaction.id));
             qc.setQueryData<Transaction[]>(qk.transactions(currentUserId), (prev = []) => prev.filter(t => t.id !== pendingDeleteTransaction.id));
             setPendingDeleteTransaction(null);
+            haptics.medium();
+            toast.success('Expense deleted');
         } catch (error) {
             if (isQueuedNetworkError(error)) {
                 enqueueWrite({ kind: 'delete', transactionId: pendingDeleteTransaction.id });
@@ -550,6 +554,10 @@ const App: React.FC = () => {
                     void qc.invalidateQueries({ queryKey: qk.recurringExpenses(selectedGroupId) });
                 }
             }
+            haptics.success();
+            if (!repeat || editingTransaction) {
+                toast.success(editingTransaction ? 'Expense updated' : `Added “${transactionData.description}”`);
+            }
             setIsTransactionModalOpen(false);
             setEditingTransaction(null);
             setDuplicateFrom(null);
@@ -583,6 +591,7 @@ const App: React.FC = () => {
             }
             console.error('Failed to save transaction', error);
             Sentry.captureException(error);
+            haptics.error();
             toast.error(error instanceof Error ? error.message : 'Could not save expense. Try again.');
         }
     };
@@ -874,9 +883,9 @@ const App: React.FC = () => {
                 </>
             ) : (
                 <div className="flex-1 flex flex-col">
-                    <header className="relative z-20 flex items-center justify-between px-page py-2 border-b border-border bg-card/80 backdrop-blur-lg safe-area-top">
+                    <header className="relative z-20 flex items-center justify-between px-page py-2 border-b border-border bg-background safe-area-top">
                         <div className="flex items-center gap-2">
-                            <h1 className="text-lg font-bold text-foreground tracking-tight">SplitFool</h1>
+                            <h1 className="text-lg font-extrabold text-foreground tracking-tight">SplitFool<span className="text-primary">.</span></h1>
                             {showUpdating && (
                                 <output className="text-xs text-muted-foreground animate-pulse">
                                     Updating...
@@ -1120,6 +1129,7 @@ const App: React.FC = () => {
                         }
                     }}
                     onCreated={(_tx: Transaction) => {
+                        haptics.success();
                         setIsSettleUpOpen(false);
                         setDefaultSettleAmount(undefined);
                         setEditingTransaction(null);
@@ -1175,7 +1185,6 @@ const App: React.FC = () => {
 
             <RealtimeStatus />
 
-            <Toaster position="top-center" reverseOrder={false} />
 
             {/* Global destructive action confirmations */}
             {isConfirmDeleteModalOpen && editingGroup && (

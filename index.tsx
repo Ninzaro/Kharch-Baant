@@ -18,13 +18,14 @@ import { registerNativeDeepLinkListener } from './utils/nativeDeepLinks';
 import { ClerkProvider } from '@clerk/clerk-react';
 import ErrorBoundary from './components/ErrorBoundary';
 import { clerkScriptUrl } from './lib/clerkScript';
+import { MotionConfig } from 'motion/react';
 
 const initCapacitor = async () => {
   if (Capacitor.isNativePlatform()) {
     try {
       // Configure Status Bar
       await StatusBar.setStyle({ style: Style.Dark });
-      await StatusBar.setBackgroundColor({ color: '#1e293b' });
+      await StatusBar.setBackgroundColor({ color: '#111114' });
       
       // The launch screen is hidden by AppWithAuth (lib/splash.ts) once the
       // first real screen is ready, not here, so "Connecting..." isn't shown.
@@ -76,7 +77,9 @@ if (!PUBLISHABLE_KEY) {
           <QueryClientProvider client={queryClient}>
             <SupabaseAuthProvider>
               <ToastProvider>
-                <AppWithAuth />
+                <MotionConfig reducedMotion="user">
+                  <AppWithAuth />
+                </MotionConfig>
               </ToastProvider>
             </SupabaseAuthProvider>
           </QueryClientProvider>

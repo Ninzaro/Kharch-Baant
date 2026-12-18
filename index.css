@@ -11,58 +11,82 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 @layer base {
+  /* Manrope (SIL Open Font License, public/fonts/Manrope-OFL.txt), served from
+     the app itself so it also works offline and in the Android app. */
+  @font-face {
+    font-family: 'Manrope';
+    font-style: normal;
+    font-weight: 400 800;
+    font-display: swap;
+    src: url('/fonts/manrope-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+      U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  }
+  @font-face {
+    font-family: 'Manrope';
+    font-style: normal;
+    font-weight: 400 800;
+    font-display: swap;
+    src: url('/fonts/manrope-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+      U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  }
+
+  /* "Raat" look: warm near-black with a peach accent (dark), and a warm paper
+     version of the same palette (light). No gradients, no glass. */
   :root {
     /* Surfaces */
-    --background: 210 40% 98%;
-    --foreground: 222 47% 11%;
+    --background: 40 33% 97%;
+    --foreground: 240 10% 10%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 240 10% 10%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 240 10% 10%;
 
-    /* Brand */
-    --primary: 239 84% 67%;
+    /* Brand: deep peach on light so text on it stays readable */
+    --primary: 18 78% 45%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 214 32% 91%;
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 38 22% 92%;
+    --secondary-foreground: 240 10% 10%;
 
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 38 22% 93%;
+    --muted-foreground: 35 5% 40%;
 
-    --accent: 263 70% 58%;
+    /* Accent matches the brand, so old two-colour gradients read as one colour */
+    --accent: 18 78% 45%;
     --accent-foreground: 0 0% 100%;
 
     /* Semantic */
-    --destructive: 0 72% 51%;
+    --destructive: 6 68% 47%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 160 84% 30%;
+    --success: 145 60% 30%;
     --success-foreground: 0 0% 100%;
 
-    --warning: 38 92% 40%;
+    --warning: 35 90% 38%;
     --warning-foreground: 0 0% 100%;
 
     /* Chrome */
-    --border: 214 32% 88%;
-    --input: 214 32% 88%;
-    --ring: 239 84% 67%;
+    --border: 38 18% 87%;
+    --input: 38 18% 85%;
+    --ring: 18 78% 45%;
 
-    /* App shell gradient endpoints */
-    --app-bg-from: 214 32% 91%;
-    --app-bg-to: 210 40% 98%;
+    /* App shell: flat, no gradient */
+    --app-bg-from: 40 33% 97%;
+    --app-bg-to: 40 33% 97%;
 
     /* Overlay / glass */
-    --overlay: 222 47% 11%;
+    --overlay: 240 10% 6%;
     --glass: 0 0% 100%;
 
     /* Radius scale (shadcn: --radius base) */
-    --radius: 0.5rem;
+    --radius: 0.875rem;
 
     /* Font families */
-    --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    --font-sans: 'Manrope', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
       Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
       "Courier New", monospace;
@@ -72,81 +96,84 @@
     --space-section: 1.5rem;
     --space-card: 1rem;
 
-    /* Avatar palette (stable chips — HSL channels) */
-    --avatar-1: 347 77% 50%;
-    --avatar-2: 38 92% 50%;
-    --avatar-3: 160 84% 39%;
-    --avatar-4: 199 89% 48%;
-    --avatar-5: 239 84% 67%;
-    --avatar-6: 271 81% 56%;
-    --avatar-7: 330 81% 60%;
+    /* Avatar palette (stable chips — HSL channels); calm, mid-tone */
+    --avatar-1: 14 70% 86%;
+    --avatar-2: 38 70% 82%;
+    --avatar-3: 150 35% 82%;
+    --avatar-4: 200 45% 84%;
+    --avatar-5: 260 35% 87%;
+    --avatar-6: 330 45% 87%;
+    --avatar-7: 80 35% 80%;
 
     /* Chart series */
-    --chart-1: 347 77% 50%;
-    --chart-2: 38 92% 50%;
-    --chart-3: 160 84% 39%;
-    --chart-4: 217 91% 60%;
-    --chart-5: 271 81% 56%;
-    --chart-6: 330 81% 60%;
-    --chart-7: 239 84% 67%;
+    --chart-1: 18 78% 52%;
+    --chart-2: 35 80% 50%;
+    --chart-3: 150 45% 40%;
+    --chart-4: 200 55% 48%;
+    --chart-5: 260 35% 55%;
+    --chart-6: 330 45% 55%;
+    --chart-7: 80 35% 42%;
+
+    /* Motion */
+    --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
   }
 
   .dark {
-    --background: 222 47% 6%;
-    --foreground: 210 40% 98%;
+    --background: 240 8% 7%;
+    --foreground: 51 22% 93%;
 
-    --card: 217 33% 14%;
-    --card-foreground: 210 40% 98%;
+    --card: 240 8% 12%;
+    --card-foreground: 51 22% 93%;
 
-    --popover: 217 33% 14%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 240 8% 12%;
+    --popover-foreground: 51 22% 93%;
 
-    --primary: 239 84% 67%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 21 100% 77%;
+    --primary-foreground: 24 33% 8%;
 
-    --secondary: 217 33% 17%;
-    --secondary-foreground: 210 40% 96%;
+    --secondary: 240 7% 19%;
+    --secondary-foreground: 51 22% 93%;
 
-    --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 65%;
+    --muted: 240 7% 16%;
+    --muted-foreground: 53 4% 61%;
 
-    --accent: 263 70% 58%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 21 100% 77%;
+    --accent-foreground: 24 33% 8%;
 
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 8 100% 74%;
+    --destructive-foreground: 8 40% 10%;
 
-    --success: 160 84% 39%;
-    --success-foreground: 0 0% 100%;
+    --success: 140 51% 71%;
+    --success-foreground: 140 35% 9%;
 
-    --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 10%;
+    --warning: 40 90% 66%;
+    --warning-foreground: 35 40% 9%;
 
-    --border: 217 20% 22%;
-    --input: 217 20% 22%;
-    --ring: 239 84% 67%;
+    --border: 240 7% 17%;
+    --input: 240 7% 21%;
+    --ring: 21 100% 77%;
 
-    --app-bg-from: 217 33% 17%;
-    --app-bg-to: 222 47% 6%;
+    --app-bg-from: 240 8% 7%;
+    --app-bg-to: 240 8% 7%;
 
     --overlay: 0 0% 0%;
-    --glass: 217 33% 14%;
+    --glass: 240 8% 12%;
 
-    --avatar-1: 347 77% 55%;
-    --avatar-2: 38 92% 55%;
-    --avatar-3: 160 84% 42%;
-    --avatar-4: 199 89% 55%;
-    --avatar-5: 239 84% 70%;
-    --avatar-6: 271 81% 62%;
-    --avatar-7: 330 81% 65%;
+    --avatar-1: 12 35% 30%;
+    --avatar-2: 35 35% 28%;
+    --avatar-3: 150 25% 26%;
+    --avatar-4: 200 28% 28%;
+    --avatar-5: 260 18% 32%;
+    --avatar-6: 330 22% 30%;
+    --avatar-7: 80 20% 26%;
 
-    --chart-1: 347 77% 55%;
-    --chart-2: 38 92% 55%;
-    --chart-3: 160 84% 42%;
-    --chart-4: 217 91% 65%;
-    --chart-5: 271 81% 62%;
-    --chart-6: 330 81% 65%;
-    --chart-7: 239 84% 70%;
+    --chart-1: 21 100% 77%;
+    --chart-2: 40 90% 66%;
+    --chart-3: 140 51% 71%;
+    --chart-4: 200 60% 70%;
+    --chart-5: 260 45% 75%;
+    --chart-6: 330 55% 75%;
+    --chart-7: 80 40% 65%;
   }
 
   * {
@@ -217,5 +244,32 @@
 @supports not (padding: env(safe-area-inset-top)) {
   .safe-area-top {
     padding-top: calc(32px + 0.5rem);
+  }
+}
+
+/* Money and other figures line up digit by digit */
+.figures {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  letter-spacing: -0.02em;
+}
+
+/* Sonner notices in the Raat look */
+[data-sonner-toaster] [data-sonner-toast] {
+  font-family: var(--font-sans);
+  border-radius: 1rem;
+}
+
+/* Lets a vertical page scroll start on rows that also swipe sideways */
+.swipe-row {
+  touch-action: pan-y;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
