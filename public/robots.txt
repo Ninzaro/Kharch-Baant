@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /native-sso
+Disallow: /native-sso.html
+
+Sitemap: https://www.motamaati.in/sitemap.xml
