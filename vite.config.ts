@@ -178,6 +178,10 @@ export default defineConfig(({ mode }) => {
         'import.meta.env.REACT_APP_SUPABASE_ANON_KEY': JSON.stringify(
           env.REACT_APP_SUPABASE_ANON_KEY || process.env.REACT_APP_SUPABASE_ANON_KEY || ''
         ),
+        // Sentry release: the commit this build came from (Vercel or GitHub Actions).
+        'import.meta.env.VITE_RELEASE': JSON.stringify(
+          (process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || '').slice(0, 12)
+        ),
         // Never define VITE_GEMINI_* / VITE_MAILERSEND_* — those secrets are Edge-only
         // Polyfills for Node.js modules
         global: 'globalThis',
