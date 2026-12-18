@@ -1,7 +1,7 @@
 -- Phase 3, item 17: indexes for the 16 foreign keys that Supabase's
 -- performance advisor lists as unindexed. Unused indexes are left alone until
 -- there is real traffic to judge them by.
--- Undo: supabase/rollbacks/20261218090000_fk_indexes.sql
+-- Undo: supabase/rollbacks/20261218082346_fk_indexes.sql
 
 CREATE INDEX IF NOT EXISTS idx_transactions_created_by ON public.transactions (created_by);
 CREATE INDEX IF NOT EXISTS idx_transactions_payment_source_id ON public.transactions (payment_source_id);

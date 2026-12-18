@@ -1,4 +1,4 @@
--- Undo for supabase/migrations/20261218090000_fk_indexes.sql
+-- Undo for supabase/migrations/20261218082346_fk_indexes.sql
 -- Dropping these indexes changes no data.
 
 DROP INDEX IF EXISTS public.idx_transactions_created_by;
