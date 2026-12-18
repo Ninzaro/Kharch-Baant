@@ -1,4 +1,4 @@
--- UNDO SCRIPT for supabase/migrations/20261218053000_phase2_hardening.sql.
+-- UNDO SCRIPT for supabase/migrations/20261218080109_phase2_hardening.sql.
 -- Run by hand only if that change has to be taken back. Not applied by CI.
 
 ALTER FUNCTION public.update_updated_at_column() RESET search_path;
